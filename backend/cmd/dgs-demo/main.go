@@ -52,7 +52,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	s := &seeder{db: pool, api: api, hist: history{q: pool, now: time.Now}, people: map[string]*session{}, emails: map[string]string{}}
+	s := &seeder{db: pool, api: api, hist: history{q: pool, now: time.Now}, people: map[string]*session{}, emails: map[string]string{}, ids: map[string]uuid.UUID{}}
 	return s.seed(ctx)
 }
 
@@ -72,6 +72,8 @@ type seeder struct {
 	// emails are each person's email as their account has it now, which
 	// they may have changed since the seed made it.
 	emails map[string]string
+	// ids are each person's account ID.
+	ids map[string]uuid.UUID
 	// newest is the newest reading's time: fixed at the first run, so a
 	// later run sends the same history.
 	newest time.Time
@@ -100,8 +102,8 @@ func (s *seeder) seed(ctx context.Context) error {
 }
 
 // signInEveryone lists every demo person, signs each in, and records what
-// the platform knows of them: adults all, admins and public profiles as
-// the seed says.
+// the platform knows of them: adult or minor, admins and public profiles
+// as the seed says.
 func (s *seeder) signInEveryone(ctx context.Context) error {
 	for _, p := range People {
 		if err := demoAccount(ctx, s.db, p); err != nil {
@@ -127,6 +129,7 @@ func (s *seeder) signInEveryone(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("%s's account ID: %w", p.Sub, err)
 		}
+		s.ids[p.Sub] = id
 		if err := s.facts(ctx, p, id, sess); err != nil {
 			return err
 		}
@@ -134,11 +137,15 @@ func (s *seeder) signInEveryone(ctx context.Context) error {
 	return nil
 }
 
-// facts records what the platform knows of p: an adult, onboarded unless
-// new, and, as the seed says, platform admin and a public profile.
+// facts records what the platform knows of p: adult or minor, onboarded
+// unless new, and, as the seed says, platform admin and a public profile.
 func (s *seeder) facts(ctx context.Context, p Person, id uuid.UUID, sess *session) error {
-	if _, err := s.hist.once(ctx, "adult:"+p.Sub, func() (string, error) {
-		_, err := accounts.SetMinor(ctx, s.db, time.Now(), id, false)
+	age := "adult:"
+	if p.Minor {
+		age = "minor:"
+	}
+	if _, err := s.hist.once(ctx, age+p.Sub, func() (string, error) {
+		_, err := accounts.SetMinor(ctx, s.db, time.Now(), id, p.Minor)
 		return "done", err
 	}); err != nil {
 		return err
@@ -227,6 +234,9 @@ func (s *seeder) classroom(ctx context.Context, c Classroom) error {
 			return err
 		}
 	}
+	if err := s.sheets(ctx, c, id); err != nil {
+		return err
+	}
 	if _, err := s.hist.once(ctx, "configure:"+c.Key, func() (string, error) {
 		return "done", admin.call(ctx, "PATCH", "/admin/classrooms/"+id, c.Config, nil)
 	}); err != nil {
@@ -248,6 +258,21 @@ func (s *seeder) classroom(ctx context.Context, c Classroom) error {
 		})
 	})
 	return err
+}
+
+// sheets records the classroom's minors' signed paper consent sheets,
+// dated a week before the newest reading.
+func (s *seeder) sheets(ctx context.Context, c Classroom, id string) error {
+	for _, sh := range c.Sheets {
+		if _, err := s.hist.once(ctx, "sheet:"+c.Key+":"+sh.Minor, func() (string, error) {
+			signed := s.newest.AddDate(0, 0, -7).Format(time.DateOnly)
+			return "done", s.people[sh.By].call(ctx, "PUT", "/classrooms/"+id+"/consent/"+s.ids[sh.Minor].String(),
+				map[string]any{"give": true, "guardianName": sh.Guardian, "signedOn": signed}, nil)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // join has by invite sub to classroom id as role, and sub accept it with

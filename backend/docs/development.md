@@ -43,7 +43,7 @@ The ports differ from SAM's own stack, so both run side by side.
 `make up` gives a stack with demo data. `cmd/dgs-demo` makes it: made-up people, three classrooms with their labs and devices, a season of station readings and daily rain gauge readings, a few species sightings, and releases. Its data is written for the backend and kept in `cmd/dgs-demo/seed.go`; the history is drawn from each station's climate in `history.go`, the same values on every run.
 
 - **Through the API.** It signs in to the running backend in demo mode as each person and does what they would: everyone but the new account finishes onboarding, with a phone verified by the code demo mode returns and an address, an admin creates and configures the classrooms, heads and members accept their invitations (demo mode shows their tokens), heads make labs and devices and send their stations' readings, members read the rain gauges and take credit, and heads release. Everything goes through the checks real use does, and reaches SAM as the person who recorded it. Calls that wait on SAM, because the outbox has not brought something there yet, are retried for up to three minutes.
-- **Straight to the database** only for what has no API: the demo accounts (`demo_accounts`), each person being an adult, and the platform admin.
+- **Straight to the database** only for what has no API: the demo accounts (`demo_accounts`), each person being an adult or a minor, and the platform admin.
 - **Again and again.** What it made is kept in `seed_history` by key, with the newest reading's time fixed at the first run, so running it again makes nothing twice and undoes nothing done since. It stays empty outside development and test.
 - **Never elsewhere.** It refuses to run unless `DGS_ENV` is `development` or `test`, and needs the backend running with `DGS_DEMO=true`, which compose sets for the development backend. The service's packages never import it, and its image is not the service's.
 - **Running it by hand:** `DGS_ENV=development DGS_DATABASE_URL=… DGS_DEMO_API=http://localhost:8090/api go run ./cmd/dgs-demo`.
@@ -55,6 +55,7 @@ The ports differ from SAM's own stack, so both run side by side.
 | Tesfaye Bekele | Institution head, with a public profile | Trinity Lab Classroom |
 | Hana Girma | Facilitator | Trinity Lab Classroom |
 | Abel Mengistu | Community scientist, with a public profile, credited for the rain gauge | Trinity Lab Classroom |
+| Liya Haile | Community scientist under 18, with a paper consent sheet her facilitator recorded | Trinity Lab Classroom |
 | Marcus Rolle | Institution head | Bay Street Classroom |
 | Keisha Ferguson | Community scientist, with a public profile, credited for the rain gauge | Bay Street Classroom |
 | Amal Yusuf | Institution head | Hargeisa Classroom |
