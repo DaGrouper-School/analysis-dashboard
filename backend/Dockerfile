@@ -16,6 +16,18 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -o /out/dgs ./cmd/dgs
 
+# The demo data tool, for the development stack only: an image of its own,
+# so the service's image never holds it.
+FROM build AS demo-build
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -o /out/dgs-demo ./cmd/dgs-demo
+
+FROM alpine:3.22 AS demo
+RUN adduser -D -H dgs
+COPY --from=demo-build /out/dgs-demo /usr/local/bin/dgs-demo
+USER dgs
+ENTRYPOINT ["dgs-demo"]
+
 # SAM, built from the module version go.mod pins, for the development stack.
 FROM build AS sam-build
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \

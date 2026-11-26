@@ -21,7 +21,7 @@ name: dgs
 
 services:
   backend:
-    build:
+    build: &backend-build
       context: .
       # Build steps use the host's network, so they resolve names however
       # the host does. On the default bridge they cannot reach a DNS server
@@ -31,6 +31,8 @@ services:
       secrets: [sam_read_token]
     environment:
       DGS_ENV: development
+      # Demo sign-in, for the demo people dgs-demo makes; development only.
+      DGS_DEMO: "true"
       DGS_ALLOWED_ORIGINS: http://localhost:5173
       DGS_DATABASE_URL: postgres://postgres:dgs@db:5432/dgs?sslmode=disable
       DGS_SAM_URL: http://sam:8080
@@ -49,6 +51,38 @@ services:
         condition: service_healthy
       sam:
         condition: service_healthy
+
+  # Once the backend is up: the configuration and registry (dgs seed),
+  # then the demo data (dgs-demo), each run once and again on every `make
+  # up`, which changes nothing that is already there.
+  seed:
+    build: *backend-build
+    command: [seed]
+    environment:
+      DGS_ENV: development
+      DGS_DATABASE_URL: postgres://postgres:dgs@db:5432/dgs?sslmode=disable
+      DGS_SAM_URL: http://sam:8080
+      DGS_SAM_TENANT_FILE: /sam/tenant.json
+      DGS_SAM_ISSUER: http://backend:8090
+    volumes:
+      - sam-config:/sam:ro
+    restart: "no"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  demo:
+    build:
+      <<: *backend-build
+      target: demo
+    environment:
+      DGS_ENV: development
+      DGS_DATABASE_URL: postgres://postgres:dgs@db:5432/dgs?sslmode=disable
+      DGS_DEMO_API: http://backend:8090/api
+    restart: "no"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
 
   # SAM, built from the module version go.mod pins. sam-init sets its
   # deployment up and onboards this service once, keeping the operator's
