@@ -55,7 +55,8 @@ SAM decides and audits a call made as a person as that person, with this service
 |---|---|---|
 | Registering a user's principal | This service | Policy: every account has one |
 | Asserting `minor` and `consent` after the guardian's link | This service | Policy: they follow the consent flow, not the user's own word, and SAM refuses self-assertion |
-| Asserting `consent` from a paper sheet | The person who checked the sheet, scoped to the classroom's space | They vouch for it; the policy assertion follows |
+| Asserting `consent` from a paper sheet | The person who checked the sheet, scoped to the classroom's space | They vouch for it, for that classroom only |
+| Asserting `consent` from a later link decision in a classroom with a sheet | This service, scoped to the classroom's space | Policy: the newest decision holds there, over the sheet |
 | A classroom's space, groups and grants; a lab's space and site | This service | Structure follows this service's rules |
 | A membership change | The person whose decision it carries out, or this service for a platform admin with no role in the classroom | [Classrooms and permissions](classrooms-and-permissions.md#membership) |
 | The platform admins' group and its members | This service | An operator decides who is an admin ([Accounts and sign-in](accounts-and-sign-in.md#platform-admins)) |

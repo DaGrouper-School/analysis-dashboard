@@ -129,8 +129,8 @@ func (m *Module) submitObservation(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	if block := ContributionBlock(u); block != "" {
-		return httpx.Forbidden(block)
+	if block, err := contributionBlock(r.Context(), m.db, u, l.ClassroomID); err != nil || block != "" {
+		return errors.Join(err, forbiddenIf(block))
 	}
 	var in struct {
 		ObservationInput

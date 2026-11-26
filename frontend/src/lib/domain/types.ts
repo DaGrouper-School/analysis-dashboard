@@ -242,6 +242,11 @@ export interface ConsentSheetContent {
 export interface ConsentSheet {
 	classroomName: string;
 	institutionName: string;
+	/**
+	 * The consent text's version, printed on the sheet so the record names the words signed.
+	 * The backend sends it; the mock has no versions.
+	 */
+	version?: number;
 	content: ConsentSheetContent;
 	/** The classroom's minors, to print a sheet with a name already on it. */
 	minors: { userId: string; fullName: string }[];

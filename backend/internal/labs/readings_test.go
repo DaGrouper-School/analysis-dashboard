@@ -50,17 +50,20 @@ func TestContributionBlock(t *testing.T) {
 	given, pending, withdrawn := accounts.ConsentGiven, accounts.ConsentPending, accounts.ConsentWithdrawn
 	for _, c := range []struct {
 		u    accounts.User
+		in   *accounts.Consent
 		want string
 	}{
-		{accounts.User{Minor: &no}, ""},
-		{accounts.User{}, ""},
-		{accounts.User{Minor: &yes, Consent: &given}, ""},
-		{accounts.User{Minor: &yes, Consent: &pending}, msgNoConsent},
-		{accounts.User{Minor: &yes}, msgNoConsent},
-		{accounts.User{Minor: &yes, Consent: &withdrawn}, msgWithdrawn},
+		{accounts.User{Minor: &no}, nil, ""},
+		{accounts.User{}, nil, ""},
+		{accounts.User{Minor: &yes}, &given, ""},
+		{accounts.User{Minor: &yes}, &pending, msgNoConsent},
+		{accounts.User{Minor: &yes}, nil, msgNoConsent},
+		{accounts.User{Minor: &yes}, &withdrawn, msgWithdrawn},
+		// The classroom's consent decides, whatever the account holds.
+		{accounts.User{Minor: &yes, Consent: &given}, &withdrawn, msgWithdrawn},
 	} {
-		if got := ContributionBlock(c.u); got != c.want {
-			t.Errorf("%+v: %q", c.u, got)
+		if got := ContributionBlock(c.u, c.in); got != c.want {
+			t.Errorf("%+v in %v: %q", c.u, c.in, got)
 		}
 	}
 }

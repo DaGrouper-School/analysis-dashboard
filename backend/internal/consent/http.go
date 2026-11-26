@@ -67,12 +67,17 @@ func New(q db.Querier, sessions *accounts.Sessions, now func() time.Time, cfg Co
 	return &Module{db: q, sessions: sessions, now: now, cfg: cfg}
 }
 
-// Routes serves the minor's side, signed in, and the guardian's, by link.
+// Routes serves the minor's side, signed in, the guardian's, by link, and
+// the classroom's: its minors' consent and paper sheets.
 func (m *Module) Routes(mux *http.ServeMux, prefix string) {
 	mux.Handle("POST "+prefix+"/me/guardian-consent", m.sessions.RequireUser(httpx.Handler(m.ask)))
 	mux.Handle("GET "+prefix+"/me/guardian-consent", m.sessions.RequireUser(httpx.Handler(m.mine)))
 	mux.Handle("GET "+prefix+"/consent/{token}", httpx.Handler(m.get))
 	mux.Handle("POST "+prefix+"/consent/{token}", httpx.Handler(m.decide))
+	user := func(h httpx.Handler) http.Handler { return m.sessions.RequireUser(h) }
+	mux.Handle("GET "+prefix+"/classrooms/{classroomId}/consent", user(m.listConsent))
+	mux.Handle("PUT "+prefix+"/classrooms/{classroomId}/consent/{userId}", user(m.recordPaper))
+	mux.Handle("GET "+prefix+"/classrooms/{classroomId}/consent-sheet", user(m.sheet))
 }
 
 const (

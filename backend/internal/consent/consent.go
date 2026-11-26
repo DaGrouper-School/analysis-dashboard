@@ -140,7 +140,7 @@ func LatestRecord(ctx context.Context, q db.Querier, user uuid.UUID, link *uuid.
 	var r Record
 	err := q.QueryRow(ctx, `SELECT method, link_id, decision, guardian_name, text_version, coordinate_decimals, decided_at
 		FROM consent_records WHERE user_id = $1 AND ($2::uuid IS NULL OR link_id = $2)
-		ORDER BY decided_at DESC, id LIMIT 1`, user, link).
+		ORDER BY decided_at DESC, seq DESC LIMIT 1`, user, link).
 		Scan(&r.Method, &r.LinkID, &r.Decision, &r.Guardian, &r.TextVersion, &r.Decimals, &r.DecidedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, false, nil
@@ -190,8 +190,10 @@ func Decide(ctx context.Context, q db.Querier, now time.Time, token string, give
 			VALUES ($1, $2, 'link', $3, $4, $5, $6, $7, $8)`, uuid.New(), l.UserID, l.ID, decision, l.GuardianName, shown, decimals, now); err != nil {
 			return err
 		}
-		_, err = accounts.SetConsent(ctx, tx, now, l.UserID, decision)
-		return err
+		if _, err = accounts.SetConsent(ctx, tx, now, l.UserID, decision); err != nil {
+			return err
+		}
+		return followLink(ctx, tx, now, l.UserID, decision)
 	})
 	return l, err
 }

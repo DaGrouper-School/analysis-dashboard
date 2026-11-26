@@ -112,13 +112,15 @@ A participant under 18 is a minor. Consent is `pending` until a guardian answers
 | Way | Flow | Asserted to SAM as |
 |---|---|---|
 | By link | The minor names a guardian with an email or phone (`requestGuardianConsent`). The guardian gets a link, opens it without signing in, and gives or withdraws consent (`consent.get`, `consent.decide`). Asking again sends a new link, the old one stops working, and consent is pending until answered | This service, as policy (`minor`, `consent`) |
-| On paper | The minor is marked (`markMinor`). A head or facilitator prints the sheet (`consentSheet`), collects it signed, and records it (`recordPaperConsent`): given or withdrawn, the guardian's name, and the day on the sheet, a real date not after today | The person who checked the sheet, scoped to the classroom's space; this service's policy assertion follows |
+| On paper | The minor is marked (`markMinor`). A head or facilitator prints the sheet (`consentSheet`), collects it signed, and records it (`recordPaperConsent`): given or withdrawn, the guardian's name, and the day on the sheet, a real date not after today | The person who checked the sheet, scoped to the classroom's space; it counts in that classroom only |
 
 - **Delivery.** A link is emailed, or texted to a guardian named by phone. Until an SMS provider is chosen, a phone is texted only in development and test; elsewhere the request is refused on the contact, saying to use an email, and the earlier link keeps working. Asking is limited each hour: five per minor and three per guardian contact.
 - **The link.** Only its token's hash is kept, in `guardian_links`; a minor has one live link at most. Asking again voids it and makes consent pending, which SAM then holds as withdrawn until the guardian answers again.
 - **The guardian's page** shows the contributor's first name, their classrooms, the decision so far and the current consent text in the guardian's language, filled in with the minor's classrooms and institutions (or "the Global Classroom they join" and "Their school" before they join one).
 - **Each decision** is kept in `consent_records` with the link, the version shown and the rounding it promised. A decision the minor's consent already has records nothing.
-- The record names who checked a paper sheet, and when.
+- The record names who checked a paper sheet, and when, the day written on it, and the classroom it counts in (`consent_records.classroom_id`).
+- **A minor's consent in a classroom** is the newest of their guardian's decisions by link and the sheets recorded in that classroom. A sheet changes nothing elsewhere: the minor may submit only where a sheet or the link gave consent, here and in SAM.
+- **In SAM**, a sheet is asserted as `consent` about the minor, scoped to the classroom's space, as the person who checked it, through their consent grant (outbox kind `paper_consent`, entity `consent:<classroom>:<minor>`). A later decision by link is asserted in each classroom with a sheet too, as this service (kind `classroom_consent`, the same entity), so the newest decision holds there; SAM reads the deepest scope that holds an assertion.
 - `listConsent` shows the classroom's minors and their consent to its head and facilitators only. Platform admins are not at the classroom and do not see it.
 - A minor without given consent is refused every submission, here and by SAM ([Labs and readings](labs-and-readings.md#relaying-readings)).
 - The guardian's contact is stored as a lower-case email or an E.164 number.

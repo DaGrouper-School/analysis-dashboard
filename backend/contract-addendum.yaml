@@ -509,6 +509,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConsentTextChanged'
+  /classrooms/{classroomId}/consent-sheet:
+    get:
+      operationId: classrooms.consentSheet
+      x-change: changed
+      x-waits-for: The printed consent sheet showing its consent text version, and recording a sheet naming it
+      tags:
+      - Classrooms
+      summary: Consent sheet
+      description: 'The printable consent sheet: the current consent text in the reader''s language (?language=, en by
+        default), filled in for the classroom, and its version, printed on the sheet and named when it is recorded. Access:
+        the classroom''s head and facilitators.'
+      parameters:
+      - name: classroomId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentSheetWithVersion'
+        '401':
+          $ref: openapi.yaml#/components/responses/Unauthenticated
+        '403':
+          $ref: openapi.yaml#/components/responses/Forbidden
+        '404':
+          $ref: openapi.yaml#/components/responses/NotFound
+  /classrooms/{classroomId}/consent/{userId}:
+    put:
+      operationId: classrooms.recordPaperConsent
+      x-change: changed
+      x-waits-for: The printed consent sheet showing its consent text version, and recording a sheet naming it
+      tags:
+      - Classrooms
+      summary: Record paper consent
+      description: 'Records a minor''s signed consent sheet in this classroom: given or withdrawn, the guardian, the day
+        on the sheet, and the consent text version printed on it (the current one when left out), which must be a
+        published one. It counts in this classroom only, and SAM holds it as the person who records it, scoped to the
+        classroom. Access: the classroom''s head and facilitators.'
+      parameters:
+      - name: classroomId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaperConsentInputWithVersion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: openapi.yaml#/components/schemas/MemberConsent
+        '400':
+          $ref: openapi.yaml#/components/responses/BadRequest
+        '401':
+          $ref: openapi.yaml#/components/responses/Unauthenticated
+        '403':
+          $ref: openapi.yaml#/components/responses/Forbidden
+        '404':
+          $ref: openapi.yaml#/components/responses/NotFound
   /public/classrooms/{classroomId}:
     get:
       operationId: publicSite.station
@@ -753,6 +827,48 @@ components:
       - classrooms
       - total
       - recent
+      additionalProperties: false
+    ConsentSheetWithVersion:
+      type: object
+      description: The front end's ConsentSheet, with the consent text's version printed on it.
+      properties:
+        classroomName:
+          type: string
+        institutionName:
+          type: string
+        version:
+          type: integer
+          description: The consent text's version, printed on the sheet and named when it is recorded.
+        content:
+          $ref: openapi.yaml#/components/schemas/ConsentSheetContent
+        minors:
+          $ref: openapi.yaml#/components/schemas/ConsentSheet/properties/minors
+      required:
+      - classroomName
+      - institutionName
+      - version
+      - content
+      - minors
+      additionalProperties: false
+    PaperConsentInputWithVersion:
+      type: object
+      description: The front end's PaperConsentInput, with the consent text's version printed on the sheet.
+      properties:
+        give:
+          type: boolean
+        guardianName:
+          type: string
+        signedOn:
+          type: string
+          description: The day on the sheet, YYYY-MM-DD; not in the future.
+        version:
+          type: integer
+          minimum: 1
+          description: The consent text's version printed on the sheet; the current one when left out.
+      required:
+      - give
+      - guardianName
+      - signedOn
       additionalProperties: false
     PublicStationWithContent:
       type: object

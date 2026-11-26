@@ -110,5 +110,8 @@
 
 	<p class="mt-8 border-t border-dashed border-black/40 pt-3 text-xs text-black/70">
 		{content.officeNote}
+		{#if sheet.version}
+			<span class="mt-1 block">Consent text version {sheet.version}</span>
+		{/if}
 	</p>
 </article>
