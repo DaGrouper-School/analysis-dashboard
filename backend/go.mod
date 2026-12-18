@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	github.com/dagrouper-school/sam v0.0.0-20261126102257-a21b59a19e93
+	github.com/dagrouper-school/sam v0.0.0-20261225091356-f54b8912e73c
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
