@@ -24,18 +24,23 @@ export const load: PageLoad = (event) => {
 		redirect(307, domainsHref(classroom, event.url.searchParams.get('device')));
 	}
 	if (tab) redirect(307, resolve('/(app)/dashboard/classrooms') + event.url.search);
-	return _loadDashboard(event);
+	// The overview shows no Manual records: only the Classrooms page loads them.
+	return _loadDashboard(event, { records: false });
 };
 
 /**
  * The dashboard's data, also loaded by the Classrooms page. Its name starts with `_`: SvelteKit
- * refuses any other export from a page module.
+ * refuses any other export from a page module. Without `records`, the Manual records come back
+ * empty: they are read from the raw export, one query a device, which the overview never shows.
  */
-export async function _loadDashboard({
-	url,
-	parent,
-	depends
-}: Pick<Parameters<PageLoad>[0] | Parameters<DetailsLoad>[0], 'url' | 'parent' | 'depends'>) {
+export async function _loadDashboard(
+	{
+		url,
+		parent,
+		depends
+	}: Pick<Parameters<PageLoad>[0] | Parameters<DetailsLoad>[0], 'url' | 'parent' | 'depends'>,
+	{ records: withRecords = true }: { records?: boolean } = {}
+) {
 	depends('app:classroom');
 	const [{ deviceTypes }, selection] = await Promise.all([parent(), selectSensor(url)]);
 	const { device, classroom, devices } = selection;
@@ -59,7 +64,7 @@ export async function _loadDashboard({
 		classroom ? services.publicSite.station(classroom.id) : null,
 		// Only the head and facilitators may see guardian consent; everyone else sees none.
 		classroom ? services.classrooms.listConsent(classroom.id).catch((): MemberConsent[] => []) : [],
-		classroom
+		classroom && withRecords
 			? Promise.all(
 					[...manual.map((d) => d.id), 'field'].map((sourceId) =>
 						services.exports
