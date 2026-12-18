@@ -1431,9 +1431,45 @@ export interface PublicContributor {
 	participantId: number;
 	/** Who they are, only when they turned on their public profile. */
 	profile: Pick<User, 'fullName' | 'email' | 'role' | 'avatarUrl'> | null;
+	/** Badges they earned, only with a public profile (never for a minor). */
+	badges: ProfileBadge[];
 	classrooms: { id: string; name: string }[];
 	/** Every released value they recorded. */
 	total: number;
 	/** The latest of them, newest first. */
 	recent: PublicContribution[];
+}
+
+/**
+ * Where a badge comes from. `required`: a platform module everyone must pass to become a community
+ * scientist (Science, Measurements). `classroom`: one classroom's own module, which that classroom
+ * may require of its contributors. `achievement`: a milestone such as a streak.
+ */
+export type BadgeKind = 'required' | 'classroom' | 'achievement';
+
+/** A badge earned in Learn. Badges are content set up by admins, not code. */
+export interface BadgeDefinition {
+	id: string;
+	name: string;
+	description: string;
+	/** A registry or UI icon name. */
+	icon: string;
+	/** Medal color, as a CSS color. */
+	color: string;
+	kind: BadgeKind;
+	/** The classroom whose module awards it; null for platform badges. */
+	classroomId: string | null;
+	/** A classroom badge its classroom requires of every contributor. */
+	requiredByClassroom: boolean;
+}
+
+/**
+ * A badge as a person's profile shows it. Badges belong to the person, not a classroom, so they
+ * carry over when the person joins another classroom.
+ */
+export interface ProfileBadge extends BadgeDefinition {
+	/** When they earned it; null while still to earn. */
+	earnedAt: string | null;
+	/** The awarding classroom's name, for a classroom badge. */
+	classroomName: string | null;
 }
