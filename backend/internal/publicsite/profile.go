@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/accounts"
+	"github.com/dagrouper-school/analysis-dashboard/backend/internal/badges"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/classrooms"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/httpx"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/labs"
@@ -348,12 +349,15 @@ type Contribution struct {
 
 // ContributorPage is the front end's PublicContributor.
 type ContributorPage struct {
-	Content       Content                `json:"content"`
-	ParticipantID int64                  `json:"participantId"`
-	Profile       *ContributorProfile    `json:"profile"`
-	Classrooms    []ContributorClassroom `json:"classrooms"`
-	Total         int64                  `json:"total"`
-	Recent        []Contribution         `json:"recent"`
+	Content       Content             `json:"content"`
+	ParticipantID int64               `json:"participantId"`
+	Profile       *ContributorProfile `json:"profile"`
+	// Badges are the ones they earned: part of who they are, so shown
+	// only with the profile.
+	Badges     []badges.ProfileBadge  `json:"badges"`
+	Classrooms []ContributorClassroom `json:"classrooms"`
+	Total      int64                  `json:"total"`
+	Recent     []Contribution         `json:"recent"`
 }
 
 // contributor is a contributor's page: the values the public may read
@@ -384,6 +388,9 @@ func (m *Module) contributor(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := ContributorPage{Content: content, ParticipantID: u.ParticipantID, Classrooms: []ContributorClassroom{}, Recent: []Contribution{},
 		Profile: &ContributorProfile{FullName: u.FullName, Role: u.Role, AvatarURL: u.AvatarURL}}
+	if out.Badges, err = badges.Of(ctx, m.db, u.ID, nil, true); err != nil {
+		return err
+	}
 	credited, err := labs.CreditedTo(ctx, m.db, u.ID)
 	if err != nil {
 		return err

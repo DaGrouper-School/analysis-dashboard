@@ -399,6 +399,8 @@ Each table is read and written only by the package that owns it ([Data ownership
 | `registry_own_entries` | `internal/registry` | |
 | `registry_changes` | `internal/registry` | |
 | `alert_defaults` | `internal/registry` | |
+| `badges` | `internal/badges` | |
+| `earned_badges` | `internal/badges` | |
 
 ## Testing
 

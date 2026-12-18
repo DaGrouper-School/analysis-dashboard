@@ -110,12 +110,7 @@ export function createHttpServices(baseUrl: string): Services {
 			updateAddress: (address: Address) => request<User>('PUT', '/me/address', address),
 			completeOnboarding: () => request<User>('POST', '/me/onboarding/complete'),
 			setPublicProfile: (show) => request<User>('PUT', '/me/public-profile', { show }),
-			// A backend that keeps no badges answers not found: the profile shows none.
-			badges: () =>
-				request<ProfileBadge[]>('GET', '/me/badges').catch((e) => {
-					if (e instanceof ServiceError && e.code === 'not_found') return [];
-					throw e;
-				}),
+			badges: () => request<ProfileBadge[]>('GET', '/me/badges'),
 			// The backend sends the guardian their link; it is never returned to the minor.
 			requestGuardianConsent: (input) =>
 				request<GuardianConsent>('POST', '/me/guardian-consent', input),
@@ -252,9 +247,7 @@ export function createHttpServices(baseUrl: string): Services {
 					`/public/classrooms/${encodeURIComponent(classroomId)}/profile`
 				).then(withWords),
 			contributor: (participantId) =>
-				request<PublicContributor>('GET', `/public/contributors/${participantId}`)
-					.then(withWords)
-					.then((c) => c && { ...c, badges: c.badges ?? [] })
+				request<PublicContributor>('GET', `/public/contributors/${participantId}`).then(withWords)
 		},
 		labs: {
 			listForClassroom: (classroomId) =>

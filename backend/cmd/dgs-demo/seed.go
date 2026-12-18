@@ -166,3 +166,43 @@ var Classrooms = []Classroom{
 		Days:    14,
 	},
 }
+
+// Badge is a badge to define. Classroom names the classroom, by key, whose
+// module awards a classroom badge.
+type Badge struct {
+	ID, Name, Description, Icon, Color, Kind string
+	Classroom                                string
+	RequiredByClassroom                      bool
+}
+
+// Badges are the demo badges, in registry order: Science and Measurements
+// are required to become a community scientist, each classroom has one
+// from its own module, and the rest are achievements. They reward learning
+// and careful work, never the number of readings.
+var Badges = []Badge{
+	{ID: "science", Name: "Science foundations", Description: "Passed the Science theme: the water cycle, weather and climate, and how we know.", Icon: "flask", Color: "#2f7ff0", Kind: "required"},
+	{ID: "measurements", Name: "Measurements", Description: "Passed the Measurements theme: field protocols, instruments and good readings.", Icon: "gauge", Color: "#3cc04b", Kind: "required"},
+	{ID: "trinity-soil", Name: "Highland soils", Description: "Completed Trinity Lab Classroom's soil moisture and soil temperature module.", Icon: "soil", Color: "#a0612a", Kind: "classroom", Classroom: "trinity", RequiredByClassroom: true},
+	{ID: "baystreet-ocean", Name: "Ocean measurements", Description: "Completed Bay Street Classroom's ocean module: tides, sea temperature and salinity.", Icon: "waves", Color: "#00bdff", Kind: "classroom", Classroom: "baystreet", RequiredByClassroom: true},
+	{ID: "hargeisa-dryland", Name: "Dryland rain", Description: "Completed Hargeisa Classroom's module on rain in dry seasons and dust.", Icon: "sun", Color: "#f6921e", Kind: "classroom", Classroom: "hargeisa"},
+	{ID: "orientation", Name: "Orientation complete", Description: "Consent, safety, safeguarding and the CARE principles.", Icon: "compass", Color: "#7a5af5", Kind: "achievement"},
+	{ID: "rain-catcher", Name: "Rain Catcher", Description: "Passed the rainfall protocol competence check.", Icon: "rain", Color: "#00bdff", Kind: "achievement"},
+	{ID: "station-keeper", Name: "Station Keeper", Description: "Completed the air temperature and weather station module.", Icon: "station", Color: "#f6921e", Kind: "achievement"},
+	{ID: "lab-in-a-bag", Name: "Lab in a Bag ready", Description: "Can power, pair, sync and troubleshoot the Lab in a Bag kit.", Icon: "device", Color: "#e8457a", Kind: "achievement"},
+	{ID: "certified", Name: "Certified community scientist", Description: "Passed Science, Measurements and a facilitator competence check.", Icon: "award", Color: "#238a30", Kind: "achievement"},
+	{ID: "streak-30", Name: "30-day streak", Description: "A lesson or a good-quality reading every day for 30 days, none flagged.", Icon: "history", Color: "#e8457a", Kind: "achievement"},
+	{ID: "first-reviewed", Name: "First reviewed reading", Description: "A reading of theirs passed review and was released.", Icon: "review", Color: "#3cc04b", Kind: "achievement"},
+	{ID: "mentor", Name: "Mentor", Description: "Ran 10 competence checks for their classroom.", Icon: "users", Color: "#7a5af5", Kind: "achievement"},
+}
+
+// Earned is which badges each demo person earned, and how many days
+// before the newest reading.
+var Earned = map[string]map[string]int{
+	"demo-tesfaye": {"orientation": 110, "science": 106, "measurements": 100, "lab-in-a-bag": 95, "certified": 92, "trinity-soil": 77, "mentor": 34},
+	"demo-hana":    {"orientation": 100, "science": 96, "measurements": 90, "station-keeper": 84, "lab-in-a-bag": 84},
+	"demo-abel":    {"orientation": 88, "science": 80, "measurements": 72, "rain-catcher": 65, "lab-in-a-bag": 62, "certified": 58, "trinity-soil": 49, "first-reviewed": 44},
+	"demo-liya":    {"orientation": 58, "science": 47},
+	"demo-marcus":  {"orientation": 40, "science": 35},
+	"demo-keisha":  {"orientation": 45, "science": 41, "measurements": 33, "rain-catcher": 27, "baystreet-ocean": 18, "station-keeper": 13, "first-reviewed": 3},
+	"demo-amal":    {"orientation": 12},
+}

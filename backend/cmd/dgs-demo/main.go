@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/accounts"
+	"github.com/dagrouper-school/analysis-dashboard/backend/internal/badges"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/settings"
 )
 
@@ -97,7 +98,41 @@ func (s *seeder) seed(ctx context.Context) error {
 			return fmt.Errorf("classroom %s: %w", c.Key, err)
 		}
 	}
+	if err := s.badges(ctx); err != nil {
+		return err
+	}
 	slog.InfoContext(ctx, "the demo data is in", "people", len(People), "classrooms", len(Classrooms))
+	return nil
+}
+
+// badges defines the demo badges, in order, and awards the ones each
+// person earned. Both keep what is there, so a later run changes nothing.
+func (s *seeder) badges(ctx context.Context) error {
+	for _, b := range Badges {
+		d := badges.Definition{ID: b.ID, Name: b.Name, Description: b.Description, Icon: b.Icon, Color: b.Color, Kind: badges.Kind(b.Kind),
+			RequiredByClassroom: b.RequiredByClassroom}
+		if b.Classroom != "" {
+			id, err := s.hist.get(ctx, "classroom:"+b.Classroom)
+			if err != nil {
+				return err
+			}
+			classroom, err := uuid.Parse(id)
+			if err != nil {
+				return fmt.Errorf("badge %s: classroom %s: %w", b.ID, b.Classroom, err)
+			}
+			d.ClassroomID = &classroom
+		}
+		if err := badges.Define(ctx, s.db, d); err != nil {
+			return fmt.Errorf("badge %s: %w", b.ID, err)
+		}
+	}
+	for sub, earned := range Earned {
+		for badge, daysAgo := range earned {
+			if err := badges.Award(ctx, s.db, s.ids[sub], badge, s.newest.AddDate(0, 0, -daysAgo)); err != nil {
+				return fmt.Errorf("%s's badge %s: %w", sub, badge, err)
+			}
+		}
+	}
 	return nil
 }
 
