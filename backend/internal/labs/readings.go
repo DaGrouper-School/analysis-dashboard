@@ -309,10 +309,17 @@ func (m *Module) prepareOne(ctx context.Context, d Device, base Reading, rd Read
 	return prepared{relay: relay, answer: answer}, nil, nil
 }
 
+// SAMBatch is the most readings SAM takes in one relay; it refuses more
+// with 422 batch_size.
+const SAMBatch = 100
+
 // relay sends the readings to SAM as the user, unsigned, which SAM flags
 // and records the user as vouching for, and keeps a relayed record of each
-// SAM took. Readings SAM rejected are left out and
-// logged; when it stored none, the upload is refused.
+// SAM took. They go oldest first, at most SAMBatch a request, all with the
+// same sentAt. Readings SAM rejected are left out and logged; when it stored
+// none, the upload is refused. A request that fails ends the upload: what
+// SAM took before it is kept, and sending the upload again stores nothing
+// twice. What SAM took comes back in the order it was sent here.
 func (m *Module) relay(ctx context.Context, d Device, u accounts.User, list []prepared, form string, sentAt *time.Time) ([]Reading, []bool, error) {
 	as, err := m.sam.User(samaccess.Person{ParticipantID: u.ParticipantID, Registered: u.Principal != nil})
 	if err != nil {
@@ -322,36 +329,60 @@ func (m *Module) relay(ctx context.Context, d Device, u accounts.User, list []pr
 		now := m.now()
 		sentAt = &now
 	}
-	in := client.ReadingsRelay{SentAt: sentAt, Readings: make([]client.IncomingReading, len(list))}
-	for i, p := range list {
-		in.Readings[i] = client.IncomingReading{Unsigned: p.relay}
-	}
-	got, err := as.RelayReadings(ctx, *d.SAMDeviceID, in)
-	if err != nil {
-		return nil, nil, samaccess.Translate(ctx, err)
-	}
 	var credit *uuid.UUID
 	if list[0].answer.CreditedTo != nil {
 		credit = &u.ID
 	}
-	out, held := []Reading{}, []bool{}
-	for i, res := range got.Readings {
-		if i >= len(list) || res.ReadingID == nil || res.Status != readingAccepted {
-			slog.InfoContext(ctx, "SAM did not store a reading", "device", d.ID, "status", res.Status, "code", res.Code, "problems", res.Problems)
-			continue
+	stored, held := make([]*Reading, len(list)), make([]bool, len(list))
+	for _, batch := range batches(list, SAMBatch) {
+		in := client.ReadingsRelay{SentAt: sentAt, Readings: make([]client.IncomingReading, len(batch))}
+		for i, at := range batch {
+			in.Readings[i] = client.IncomingReading{Unsigned: list[at].relay}
 		}
-		a := list[i].answer
-		// To the microsecond, as the database keeps it.
-		a.ID, a.ReceivedAt = *res.ReadingID, got.ReceivedAt.Round(time.Microsecond)
-		if err := keepRelayed(ctx, m.db, a, form, &u.ID, credit); err != nil {
-			return nil, nil, err
+		got, err := as.RelayReadings(ctx, *d.SAMDeviceID, in)
+		if err != nil {
+			return nil, nil, samaccess.Translate(ctx, err)
 		}
-		out, held = append(out, a), append(held, allDuplicate(res.Values))
+		for i, res := range got.Readings {
+			if i >= len(batch) || res.ReadingID == nil || res.Status != readingAccepted {
+				slog.InfoContext(ctx, "SAM did not store a reading", "device", d.ID, "status", res.Status, "code", res.Code, "problems", res.Problems)
+				continue
+			}
+			a := list[batch[i]].answer
+			// To the microsecond, as the database keeps it.
+			a.ID, a.ReceivedAt = *res.ReadingID, got.ReceivedAt.Round(time.Microsecond)
+			if err := keepRelayed(ctx, m.db, a, form, &u.ID, credit); err != nil {
+				return nil, nil, err
+			}
+			stored[batch[i]], held[batch[i]] = &a, allDuplicate(res.Values)
+		}
+	}
+	out, outHeld := []Reading{}, []bool{}
+	for i, a := range stored {
+		if a != nil {
+			out, outHeld = append(out, *a), append(outHeld, held[i])
+		}
 	}
 	if len(out) == 0 {
 		return nil, nil, httpx.New(httpx.CodeInvalidInput, msgNotStored)
 	}
-	return out, held, nil
+	return out, outHeld, nil
+}
+
+// batches are the indexes of list, oldest reading first, in runs of at
+// most size.
+func batches(list []prepared, size int) [][]int {
+	order := make([]int, len(list))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return list[a].answer.ObservedAt.Compare(list[b].answer.ObservedAt) })
+	var out [][]int
+	for len(order) > 0 {
+		n := min(size, len(order))
+		out, order = append(out, order[:n]), order[n:]
+	}
+	return out
 }
 
 // keepRelayed records a relayed record once; a resent one keeps its first

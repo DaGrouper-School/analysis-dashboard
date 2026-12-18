@@ -138,6 +138,21 @@ func TestReadingUpload(t *testing.T) {
 		t.Errorf("the lab's site in SAM: %+v", v)
 	}
 
+	// A backlog larger than SAM takes in one request goes in several,
+	// every reading once.
+	backlog := make([]map[string]any, 2*labs.SAMBatch+50)
+	for i := range backlog {
+		backlog[i] = map[string]any{"observedAt": at.Add(-time.Duration(i+1) * time.Minute).Format(time.RFC3339),
+			"values": map[string]any{"air_temperature": 18 + float64(i%10)/10}, "location": nil}
+	}
+	var sent []labs.Reading
+	if status, no := call(head, "POST", path, map[string]any{"readings": backlog}, &sent); status != 200 || len(sent) != len(backlog) {
+		t.Fatalf("a backlog of %d: %d, %d stored %+v", len(backlog), status, len(sent), no)
+	}
+	if !sent[0].ObservedAt.After(sent[len(sent)-1].ObservedAt) {
+		t.Errorf("the backlog is not answered in the order sent")
+	}
+
 	// Refusals.
 	one := func(values map[string]any, at time.Time) map[string]any {
 		return map[string]any{"readings": []map[string]any{{"observedAt": at.Format(time.RFC3339), "values": values, "location": nil}}, "credit": false}
