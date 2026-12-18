@@ -127,29 +127,69 @@ func (s *seeder) signInEveryone(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("%s's account ID: %w", p.Sub, err)
 		}
-		if _, err := s.hist.once(ctx, "adult:"+p.Sub, func() (string, error) {
-			_, err := accounts.SetMinor(ctx, s.db, time.Now(), id, false)
+		if err := s.facts(ctx, p, id, sess); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// facts records what the platform knows of p: an adult, onboarded unless
+// new, and, as the seed says, platform admin and a public profile.
+func (s *seeder) facts(ctx context.Context, p Person, id uuid.UUID, sess *session) error {
+	if _, err := s.hist.once(ctx, "adult:"+p.Sub, func() (string, error) {
+		_, err := accounts.SetMinor(ctx, s.db, time.Now(), id, false)
+		return "done", err
+	}); err != nil {
+		return err
+	}
+	if p.Admin {
+		if _, err := s.hist.once(ctx, "admin:"+p.Sub, func() (string, error) {
+			_, _, err := accounts.SetAdmin(ctx, s.db, time.Now(), settings.Operator, id.String(), true)
 			return "done", err
 		}); err != nil {
 			return err
 		}
-		if p.Admin {
-			if _, err := s.hist.once(ctx, "admin:"+p.Sub, func() (string, error) {
-				_, _, err := accounts.SetAdmin(ctx, s.db, time.Now(), settings.Operator, id.String(), true)
-				return "done", err
-			}); err != nil {
-				return err
-			}
+	}
+	if !p.New {
+		if _, err := s.hist.once(ctx, "onboarded:"+p.Sub, func() (string, error) {
+			return "done", onboard(ctx, p, sess)
+		}); err != nil {
+			return err
 		}
-		if p.PublicProfile {
-			if _, err := s.hist.once(ctx, "public:"+p.Sub, func() (string, error) {
-				return "done", sess.call(ctx, "PUT", "/me/public-profile", map[string]bool{"show": true}, nil)
-			}); err != nil {
-				return err
-			}
+	}
+	if p.PublicProfile {
+		if _, err := s.hist.once(ctx, "public:"+p.Sub, func() (string, error) {
+			return "done", sess.call(ctx, "PUT", "/me/public-profile", map[string]bool{"show": true}, nil)
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// onboard finishes p's onboarding as they would: their phone verified with
+// the code demo mode returns, and their address.
+func onboard(ctx context.Context, p Person, sess *session) error {
+	var challenge struct {
+		RequestID string `json:"requestId"`
+		DevCode   string `json:"devCode"`
+	}
+	if err := sess.call(ctx, "POST", "/me/phone/start", map[string]string{"phone": p.Phone}, &challenge); err != nil {
+		return err
+	}
+	if challenge.DevCode == "" {
+		return fmt.Errorf("no code for %s's phone (is the backend running with DGS_DEMO=true?)", p.Sub)
+	}
+	if err := sess.call(ctx, "POST", "/me/phone/verify", map[string]string{"requestId": challenge.RequestID, "code": challenge.DevCode}, nil); err != nil {
+		return err
+	}
+	a := p.Home
+	address := map[string]string{"street": a.Street, "city": a.City, "state": a.State, "zip": a.Zip, "country": a.Country}
+	if err := sess.call(ctx, "PUT", "/me/address", address, nil); err != nil {
+		return err
+	}
+	return sess.call(ctx, "POST", "/me/onboarding/complete", nil, nil)
 }
 
 func (s *seeder) admin() *session {

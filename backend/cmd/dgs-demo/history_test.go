@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dagrouper-school/analysis-dashboard/backend/internal/accounts"
 )
 
 func TestStationTimes(t *testing.T) {
@@ -68,8 +70,19 @@ func TestValuesAreFixedAndInRange(t *testing.T) {
 func TestSeedIsConsistent(t *testing.T) {
 	t.Parallel()
 	subs := map[string]bool{}
+	phones := map[string]bool{}
 	for _, p := range People {
 		subs[p.Sub] = true
+		if p.New {
+			continue
+		}
+		if accounts.NormalizePhone(p.Phone) != p.Phone || phones[p.Phone] {
+			t.Errorf("%s: phone %q is not a number of its own in E.164 form", p.Sub, p.Phone)
+		}
+		phones[p.Phone] = true
+		if a := p.Home; a.Street == "" || a.City == "" || a.State == "" || a.Zip == "" || a.Country == "" {
+			t.Errorf("%s: an address without every part: %+v", p.Sub, a)
+		}
 	}
 	for _, c := range Classrooms {
 		if !subs[c.Head] {

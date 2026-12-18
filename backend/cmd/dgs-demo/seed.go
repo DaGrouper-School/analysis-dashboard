@@ -12,7 +12,23 @@ type Person struct {
 	// Admin makes them a platform admin; PublicProfile shows their name
 	// on the public site.
 	Admin, PublicProfile bool
+	// Phone and Home finish their onboarding; New leaves it to whoever
+	// signs in as them.
+	Phone string
+	Home  Address
+	New   bool
 }
+
+// Address is where a person lives.
+type Address struct {
+	Street, City, State, Zip, Country string
+}
+
+var (
+	addis    = Address{Street: "Churchill Avenue", City: "Addis Ababa", State: "Addis Ababa", Zip: "1000", Country: "Ethiopia"}
+	nassau   = Address{Street: "Bay Street", City: "Nassau", State: "New Providence", Zip: "N-1", Country: "Bahamas"}
+	hargeisa = Address{Street: "Independence Road", City: "Hargeisa", State: "Maroodi Jeex", Zip: "0000", Country: "Somaliland"}
+)
 
 // Member is a person in a classroom with a role.
 type Member struct {
@@ -78,14 +94,14 @@ func days(n int) *int { return &n }
 
 // People are the demo accounts.
 var People = []Person{
-	{Sub: "demo-amina", Name: "Amina Okafor", Email: "amina@dagrouper.test", Type: "Platform admin", Admin: true},
-	{Sub: "demo-tesfaye", Name: "Tesfaye Bekele", Email: "tesfaye@trinity.test", Type: "Institution head", PublicProfile: true},
-	{Sub: "demo-hana", Name: "Hana Girma", Email: "hana@trinity.test", Type: "Facilitator"},
-	{Sub: "demo-abel", Name: "Abel Mengistu", Email: "abel@trinity.test", Type: "Community scientist", PublicProfile: true},
-	{Sub: "demo-marcus", Name: "Marcus Rolle", Email: "marcus@baystreet.test", Type: "Institution head"},
-	{Sub: "demo-keisha", Name: "Keisha Ferguson", Email: "keisha@baystreet.test", Type: "Community scientist", PublicProfile: true},
-	{Sub: "demo-amal", Name: "Amal Yusuf", Email: "amal@hargeisa.test", Type: "Institution head"},
-	{Sub: "demo-new", Name: "Sam Newcomer", Email: "sam@example.test", Type: "New account"},
+	{Sub: "demo-amina", Name: "Amina Okafor", Email: "amina@dagrouper.test", Type: "Platform admin", Admin: true, Phone: "+251911200001", Home: addis},
+	{Sub: "demo-tesfaye", Name: "Tesfaye Bekele", Email: "tesfaye@trinity.test", Type: "Institution head", PublicProfile: true, Phone: "+251911200002", Home: addis},
+	{Sub: "demo-hana", Name: "Hana Girma", Email: "hana@trinity.test", Type: "Facilitator", Phone: "+251911200003", Home: addis},
+	{Sub: "demo-abel", Name: "Abel Mengistu", Email: "abel@trinity.test", Type: "Community scientist", PublicProfile: true, Phone: "+251911200004", Home: addis},
+	{Sub: "demo-marcus", Name: "Marcus Rolle", Email: "marcus@baystreet.test", Type: "Institution head", Phone: "+12423570101", Home: nassau},
+	{Sub: "demo-keisha", Name: "Keisha Ferguson", Email: "keisha@baystreet.test", Type: "Community scientist", PublicProfile: true, Phone: "+12423570102", Home: nassau},
+	{Sub: "demo-amal", Name: "Amal Yusuf", Email: "amal@hargeisa.test", Type: "Institution head", Phone: "+252634000001", Home: hargeisa},
+	{Sub: "demo-new", Name: "Sam Newcomer", Email: "sam@example.test", Type: "New account", New: true},
 }
 
 // Classrooms are the demo classrooms.
