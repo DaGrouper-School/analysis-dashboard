@@ -18,6 +18,22 @@ npm run dev          # at the root, or here
 Other scripts, run here: `npm run build` (static SPA in `build/`), `npm test`, `npm run check`,
 `npm run lint`.
 
+## Versions and releases
+
+The app version follows [semver](https://semver.org) and lives in `package.json` here. It shows in
+the public footer, on the sign-in pages and in Settings › App (`AppVersion.svelte`).
+
+Every release bumps it in the PR that ships it, from this folder:
+
+```sh
+npm version patch --no-git-tag-version   # fixes
+npm version minor --no-git-tag-version   # new features
+npm version major --no-git-tag-version   # breaking changes
+```
+
+When the new version reaches `main`, the Release workflow tags that commit `v<version>` and
+publishes a GitHub release with the merged PRs as notes.
+
 ## Demo accounts
 
 | Sign in with | Account                              | State                                                                 |

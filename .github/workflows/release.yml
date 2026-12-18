@@ -1,0 +1,46 @@
+name: Release
+
+# Every release carries a semver version: bump `version` in frontend/package.json in the PR that
+# ships it. When that version reaches main, this tags the commit v<version> and publishes a
+# GitHub release with the merged PRs as notes. A version that is already tagged is left as it is.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/package.json'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version from package.json
+        id: version
+        run: |
+          version=$(node -p "require('./frontend/package.json').version")
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::frontend/package.json version '$version' is not semver"
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG is already released."
+            exit 0
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes

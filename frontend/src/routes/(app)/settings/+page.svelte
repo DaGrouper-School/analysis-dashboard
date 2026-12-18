@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import AddressForm from '#lib/features/places/AddressForm.svelte';
+	import AppVersion from '#lib/components/AppVersion.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ClassroomList from '#lib/features/classroom/ClassroomList.svelte';
 	import InstallAppCard from '#lib/features/app/InstallAppCard.svelte';
@@ -122,7 +123,7 @@
 				: 'phone'}
 		</p>
 	</div>
-	<button class="btn btn-ghost ml-auto" onclick={signOut}
+	<button class="btn btn-ghost ml-auto shrink-0 whitespace-nowrap" onclick={signOut}
 		><Icon name="logout" class="size-4" /> Sign out</button
 	>
 </div>
@@ -245,7 +246,10 @@
 				icon={ICONS.classrooms}
 			/>
 		{:else if tab === 'app'}
-			<InstallAppCard icon={ICONS.app} />
+			<div class="max-w-2xl space-y-3">
+				<InstallAppCard icon={ICONS.app} />
+				<AppVersion class="px-1" />
+			</div>
 		{:else}
 			<section
 				class="card flex max-w-2xl flex-wrap items-center justify-between gap-4 border-dashed"

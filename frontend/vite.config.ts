@@ -5,7 +5,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
-	// The app version shown in the site footer, from package.json.
+	// The app version (semver, from package.json) shown in the footer, sign-in pages and Settings.
 	define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 	plugins: [
 		tailwindcss(),

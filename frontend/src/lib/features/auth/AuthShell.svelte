@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
+	import AppVersion from '#lib/components/AppVersion.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Globe, { type GlobeMarker } from '#lib/components/Globe.svelte';
 	import Logo from '#lib/components/Logo.svelte';
@@ -45,5 +46,6 @@
 		<div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
 			{@render children()}
 		</div>
+		<AppVersion class="text-center lg:text-right" />
 	</main>
 </div>
