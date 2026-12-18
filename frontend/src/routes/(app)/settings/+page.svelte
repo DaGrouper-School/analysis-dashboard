@@ -3,6 +3,7 @@
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import AddressForm from '#lib/features/places/AddressForm.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BadgeShelf from '#lib/features/learning/BadgeShelf.svelte';
 	import ClassroomList from '#lib/features/classroom/ClassroomList.svelte';
 	import InstallAppCard from '#lib/features/app/InstallAppCard.svelte';
 	import GuardianConsentCard from '#lib/features/consent/GuardianConsentCard.svelte';
@@ -20,6 +21,7 @@
 	/** Each tab's icon, also drawn by its section title. */
 	const ICONS = {
 		profile: 'user',
+		badges: 'award',
 		address: 'pin',
 		classrooms: 'users',
 		app: 'device',
@@ -29,6 +31,7 @@
 	let tab = $state<Tab>();
 	const tabs: TabItem<Tab>[] = [
 		{ id: 'profile', label: 'Profile & contact', icon: ICONS.profile },
+		{ id: 'badges', label: 'Badges', icon: ICONS.badges },
 		{ id: 'address', label: 'Address', icon: ICONS.address },
 		{ id: 'classrooms', label: 'Classrooms', icon: ICONS.classrooms },
 		{ id: 'app', label: 'App', icon: ICONS.app },
@@ -223,6 +226,8 @@
 					<GuardianConsentCard consent={data.consent} />
 				{/if}
 			</div>
+		{:else if tab === 'badges'}
+			<BadgeShelf badges={data.badges} icon={ICONS.badges} />
 		{:else if tab === 'address'}
 			<section class="card max-w-2xl">
 				<h2 class="flex items-center gap-2 text-lg font-semibold">

@@ -15,6 +15,7 @@ import {
 } from '#lib/data/mock-db.ts';
 import { USER_ROLE_LABELS } from '#lib/utils/labels.ts';
 import { ServiceError, type Services } from '../types';
+import { badgesOf } from './badges';
 import { createMockClassrooms } from './classrooms';
 import { createMockConsent, createMockGuardian } from './consent';
 import { createMockExports } from './exports';
@@ -291,6 +292,12 @@ export function createMockServices({
 					touch(user);
 					return user;
 				});
+			},
+
+			async badges() {
+				await delay();
+				const state = readDb();
+				return badgesOf(state, currentUser(state), false);
 			},
 
 			async setPublicProfile(show) {

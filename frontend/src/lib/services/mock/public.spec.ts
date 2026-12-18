@@ -13,7 +13,6 @@ describe('public home', () => {
 		expect(home.content.sections.map((s) => s.id)).toEqual([
 			'classrooms',
 			'learn',
-			'train',
 			'cop32',
 			'give'
 		]);
@@ -404,5 +403,27 @@ describe('releasing data (AP-20)', () => {
 		expect(station.shared).toBe(false);
 		expect(station.devices.length).toBeGreaterThan(0);
 		expect(station.devices.flatMap((d) => d.tiles).every((t) => t.value === null)).toBe(true);
+	});
+
+	it('shows earned badges with a public profile only', async () => {
+		const abebe = await services.publicSite.contributor(100002);
+		expect(abebe.badges.map((b) => b.id)).toContain('bdg_science');
+		expect(abebe.badges.every((b) => b.earnedAt !== null)).toBe(true);
+		expect((await services.publicSite.contributor(100005)).badges).toEqual([]);
+	});
+
+	it('lists my badges, with the required and classroom badges still to earn', async () => {
+		const challenge = await services.auth.requestPhoneCode('+251911000003');
+		await services.auth.verifyPhoneCode(challenge.requestId, challenge.devCode!);
+		const badges = await services.profile.badges();
+		const byId = new Map(badges.map((b) => [b.id, b]));
+		expect(byId.get('bdg_science')?.earnedAt).not.toBeNull();
+		expect(byId.get('bdg_measurements')?.earnedAt).toBeNull();
+		expect(byId.get('bdg_trinity_soil')).toMatchObject({
+			earnedAt: null,
+			classroomName: 'Trinity Lab Classroom'
+		});
+		// Another classroom's badge is not theirs to earn.
+		expect(byId.has('bdg_nassau_ocean')).toBe(false);
 	});
 });

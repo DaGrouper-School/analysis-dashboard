@@ -6,6 +6,7 @@ import type {
 	NowTileConfig,
 	ConsentStatus,
 	AlertRule,
+	BadgeDefinition,
 	DataTerms,
 	SiteContent,
 	DeviceTypeDefinition,
@@ -192,6 +193,10 @@ export interface MockDbState {
 	devices: StoredDevice[];
 	guardianConsents: StoredConsent[];
 	samAssertions: StoredAssertion[];
+	/** Badges people can earn in Learn (content, set up by admins). */
+	badges: BadgeDefinition[];
+	/** Who earned which badge, and when. */
+	earnedBadges: { userId: string; badgeId: string; earnedAt: string }[];
 	/** Readiness questions for hosting a classroom (AP-30), in order. */
 	hostQuestions: HostQuestion[];
 	hostApplications: StoredHostApplication[];
@@ -206,7 +211,7 @@ export interface MockDbState {
 
 const STORAGE_KEY = 'dagrouper:mock-db';
 // Bump when the shape changes: older saved data is dropped and reseeded.
-const VERSION = 39;
+const VERSION = 40;
 const RELOAD_KEY = 'dagrouper:reloaded-for-version';
 
 let memory: MockDbState | null = null;
