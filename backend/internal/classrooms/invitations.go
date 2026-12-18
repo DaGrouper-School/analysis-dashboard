@@ -184,13 +184,26 @@ func revokeOutgrown(ctx context.Context, q db.Querier, now time.Time, c Classroo
 // when an invitation is accepted.
 var rank = map[roles.Role]int{roles.Researcher: 1, roles.CommunityScientist: 2, roles.Facilitator: 3, roles.Head: 4}
 
-// Accept joins user, whose email the invitation was sent to, to the
-// classroom: in its role, or the role they hold if that is above it. The
-// membership is sent to SAM as the inviter, or this service.
-func Accept(ctx context.Context, q db.Querier, now time.Time, token string, user uuid.UUID, email *string) (Classroom, error) {
+// Finder finds the invitation to accept, in a transaction.
+type Finder func(ctx context.Context, q db.Querier) (Invitation, error)
+
+// ByTokenIn finds the invitation a link's token opens.
+func ByTokenIn(token string) Finder {
+	return func(ctx context.Context, q db.Querier) (Invitation, error) { return ByToken(ctx, q, token) }
+}
+
+// ByIDIn finds the invitation with id.
+func ByIDIn(id uuid.UUID) Finder {
+	return func(ctx context.Context, q db.Querier) (Invitation, error) { return InvitationByID(ctx, q, id) }
+}
+
+// Accept joins user, whose email the invitation find finds was sent to, to
+// the classroom: in its role, or the role they hold if that is above it.
+// The membership is sent to SAM as the inviter, or this service.
+func Accept(ctx context.Context, q db.Querier, now time.Time, find Finder, user uuid.UUID, email *string) (Classroom, error) {
 	var c Classroom
 	err := pgx.BeginFunc(ctx, q, func(tx pgx.Tx) error {
-		inv, err := ByToken(ctx, tx, token)
+		inv, err := find(ctx, tx)
 		if err != nil {
 			return err
 		}

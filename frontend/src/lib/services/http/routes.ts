@@ -356,6 +356,14 @@ export const routes: Route[] = [
 		response: 'ClassroomSummary',
 		errors: [409]
 	},
+	{
+		method: 'classrooms.acceptMyInvitation',
+		http: 'POST',
+		path: '/me/invitations/{invitationId}/accept',
+		access: 'user',
+		response: 'ClassroomSummary',
+		errors: [404, 409]
+	},
 
 	// Labs, devices, readings and observations
 	{

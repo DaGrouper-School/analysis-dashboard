@@ -114,11 +114,14 @@ func TestInvitationsAndMembers(t *testing.T) {
 		t.Errorf("accepted by someone else: %d %+v", status, no)
 	}
 	var mine []classrooms.Preview
-	if call(head, "GET", "/me/invitations", nil, &mine); len(mine) != 1 || mine[0].Token != "" {
-		t.Errorf("the head's invitations: %+v", mine)
+	if call(head, "GET", "/me/invitations", nil, &mine); len(mine) != 1 || mine[0].ClassroomName != "Trinity Weather" {
+		t.Fatalf("the head's invitations: %+v", mine)
 	}
-	if status, _ := call(head, "POST", "/invitations/by-token/"+token+"/accept", nil, &c); status != 200 || *c.MyRole != roles.Head {
-		t.Fatalf("the head joins: %d %+v", status, c)
+	if status, _ := call(stranger, "POST", "/me/invitations/"+mine[0].ID+"/accept", nil, nil); status != 404 {
+		t.Errorf("someone else's invitation accepted by its ID: %d", status)
+	}
+	if status, _ := call(head, "POST", "/me/invitations/"+mine[0].ID+"/accept", nil, &c); status != 200 || *c.MyRole != roles.Head {
+		t.Fatalf("the head joins by the invitation's ID: %d %+v", status, c)
 	}
 	if status, _ := call(head, "POST", "/invitations/by-token/"+token+"/accept", nil, nil); status != 409 {
 		t.Errorf("accepted twice: %d", status)
@@ -127,7 +130,7 @@ func TestInvitationsAndMembers(t *testing.T) {
 	// The head invites a facilitator, who invites a community scientist.
 	var sent []classrooms.InvitationView
 	if status, no := call(head, "POST", "/classrooms/"+c.ID+"/invitations", map[string]any{"emails": []string{"dawit@trinity.example"}, "role": "facilitator"}, &sent); status != 200 ||
-		len(sent) != 1 || sent[0].Token != "" {
+		len(sent) != 1 || sent[0].DevToken != nil {
 		t.Fatalf("a facilitator invited: %d %+v %+v", status, sent, no)
 	}
 	if status, _ := call(head, "POST", "/classrooms/"+c.ID+"/invitations", map[string]any{"emails": []string{"x@y.example"}, "role": "institution_head"}, nil); status != 403 {

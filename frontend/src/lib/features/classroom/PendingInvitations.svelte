@@ -13,11 +13,11 @@
 	let busy = $state('');
 	let error = $state('');
 
-	async function join(token: string) {
-		busy = token;
+	async function join(id: string) {
+		busy = id;
 		error = '';
 		try {
-			const classroom = await services.classrooms.acceptInvitation(token);
+			const classroom = await services.classrooms.acceptMyInvitation(id);
 			await invalidateAll();
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			await goto(resolve('/(app)/dashboard/classrooms') + sectionQuery(classroom.id, 'people'));
@@ -35,7 +35,7 @@
 			{invitations.length === 1 ? 'You have an invitation' : 'You have invitations'}
 		</h2>
 		<ul class="mt-3 divide-y divide-line">
-			{#each invitations as invitation (invitation.token)}
+			{#each invitations as invitation (invitation.id)}
 				<li class="flex flex-wrap items-center justify-between gap-3 py-3">
 					<div>
 						<p class="text-ink">
@@ -52,10 +52,10 @@
 						type="button"
 						class="btn btn-primary"
 						disabled={busy !== ''}
-						onclick={() => join(invitation.token)}
+						onclick={() => join(invitation.id)}
 					>
 						<Icon name="users" class="size-4" />
-						{busy === invitation.token ? 'Joining…' : 'Join classroom'}
+						{busy === invitation.id ? 'Joining…' : 'Join classroom'}
 					</button>
 				</li>
 			{/each}

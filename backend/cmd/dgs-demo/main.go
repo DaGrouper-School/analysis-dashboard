@@ -275,15 +275,13 @@ func (s *seeder) sheets(ctx context.Context, c Classroom, id string) error {
 	return nil
 }
 
-// join has by invite sub to classroom id as role, and sub accept it with
-// the token demo mode returns to whoever invites. Inviting again replaces
-// a pending invitation, so a head the classroom was made for is invited
-// afresh by the admin, the token of the first going only by email.
+// join has by invite sub to classroom id as role, and sub accept it as
+// the invitee, by its ID.
 func (s *seeder) join(ctx context.Context, c Classroom, id string, by *session, sub, role string) error {
 	_, err := s.hist.once(ctx, "join:"+c.Key+":"+sub, func() (string, error) {
 		var sent []struct {
+			ID    string `json:"id"`
 			Email string `json:"email"`
-			Token string `json:"token"`
 		}
 		email := s.emails[sub]
 		err := by.call(ctx, "POST", "/classrooms/"+id+"/invitations", map[string]any{"emails": []string{email}, "role": role}, &sent)
@@ -296,11 +294,11 @@ func (s *seeder) join(ctx context.Context, c Classroom, id string, by *session, 
 			return "", err
 		}
 		for _, inv := range sent {
-			if strings.EqualFold(inv.Email, email) && inv.Token != "" {
-				return "done", s.people[sub].call(ctx, "POST", "/invitations/by-token/"+inv.Token+"/accept", nil, nil)
+			if strings.EqualFold(inv.Email, email) {
+				return "done", s.people[sub].call(ctx, "POST", "/me/invitations/"+inv.ID+"/accept", nil, nil)
 			}
 		}
-		return "", fmt.Errorf("no token for %s's invitation to %s (is DGS_DEMO on, so tokens show?)", sub, c.Key)
+		return "", fmt.Errorf("no invitation for %s to %s", sub, c.Key)
 	})
 	return err
 }

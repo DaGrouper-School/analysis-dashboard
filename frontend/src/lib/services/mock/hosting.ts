@@ -73,8 +73,8 @@ export function createMockHosting({ delay, now }: Clock): HostingService {
 					classroomId: null
 				};
 				state.hostApplications.push(stored);
-				// Mock only: the real backend emails the status link and never returns the token.
-				return { application: toApplication(stored), token: stored.token };
+				// The backend emails the status link and returns its token in demo mode only.
+				return { application: toApplication(stored), devToken: stored.token };
 			});
 		},
 

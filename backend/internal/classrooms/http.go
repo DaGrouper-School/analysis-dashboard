@@ -92,6 +92,7 @@ func (m *Module) Routes(mux *http.ServeMux, prefix string) {
 	mux.Handle("GET "+prefix+"/invitations/by-token/{token}", httpx.Handler(m.getInvitation))
 	mux.Handle("GET "+prefix+"/me/invitations", user(m.listMyInvitations))
 	mux.Handle("POST "+prefix+"/invitations/by-token/{token}/accept", user(m.acceptInvitation))
+	mux.Handle("POST "+prefix+"/me/invitations/{invitationId}/accept", user(m.acceptMyInvitation))
 	mux.Handle("GET "+prefix+"/admin/stages", config(m.listStages))
 	mux.Handle("PUT "+prefix+"/admin/stages/{stageId}", config(m.putList(PutStage, "stageId", m.listStages)))
 	mux.Handle("DELETE "+prefix+"/admin/stages/{stageId}", config(m.deleteFrom(DeleteStage, "stageId", "That stage no longer exists.",

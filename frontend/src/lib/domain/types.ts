@@ -192,8 +192,11 @@ export interface Invitation {
 	status: InvitationStatus;
 	invitedByName: string;
 	createdAt: string;
-	/** Secret part of the invite link. The backend emails the link; the mock shows it. */
-	token: string;
+	/**
+	 * Demo only: the secret part of the invite link. The link goes to the invitee by email, and
+	 * the backend returns it only in demo mode.
+	 */
+	devToken: string | null;
 }
 
 /** A minor in a classroom and their guardian's consent (AP-38), for its head and facilitators. */
@@ -343,7 +346,7 @@ export interface ClassroomDetail {
 
 /** What the invite page shows before the user signs in. */
 export interface InvitationPreview {
-	token: string;
+	id: string;
 	classroomName: string;
 	institutionName: string;
 	role: ClassroomRole;
@@ -1411,8 +1414,11 @@ export interface HostApplication extends HostApplicationInput {
 /** What the applicant gets back: the application and the secret part of its status link. */
 export interface HostApplicationReceipt {
 	application: HostApplication;
-	/** The backend emails the status link; the mock returns it. */
-	token: string;
+	/**
+	 * Demo only: the secret part of the status link. The link goes to the applicant by email, and
+	 * the backend returns it only in demo mode.
+	 */
+	devToken: string | null;
 }
 
 // ---- Contributors (AP-39) ------------------------------------------------------------

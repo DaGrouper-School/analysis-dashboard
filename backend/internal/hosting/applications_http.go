@@ -25,7 +25,9 @@ const (
 // demo mode.
 type Receipt struct {
 	Application Application `json:"application"`
-	Token       string      `json:"token"`
+	// DevToken is the status link's secret, in demo mode only; otherwise it
+	// goes only to the applicant, by email.
+	DevToken *string `json:"devToken"`
 }
 
 func (m *Module) questions(w http.ResponseWriter, r *http.Request) error {
@@ -68,7 +70,7 @@ func (m *Module) apply(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := Receipt{Application: a}
 	if m.cfg.ShowTokens {
-		out.Token = token
+		out.DevToken = &token
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
