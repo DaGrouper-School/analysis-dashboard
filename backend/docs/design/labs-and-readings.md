@@ -113,6 +113,3 @@ The front end keeps observations made offline on the device and sends them as on
 ## Open questions
 
 - How sensors finally reach SAM. The current agreement is direct sending, and SAM's signed envelope works by either path; the relay cannot alter a signed reading.
-- Whether a removed device's readings stay in exports and on public pages (a contract question with the front end).
-- One rule for future-dated observations across upload, submit and batch (a contract question with the front end).
-- The `credit` flag, which the UI always sends as false (a contract question with the front end).

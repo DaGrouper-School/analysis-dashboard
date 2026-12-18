@@ -192,4 +192,3 @@ A classroom's sharing settings:
 
 - How long public view models are cached.
 - Whether alerts should ever be pushed, which would need this service to watch readings.
-- Whether a removed device's readings stay on public pages (a contract question with the front end).

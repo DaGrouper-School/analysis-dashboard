@@ -280,18 +280,21 @@ Instances are stateless apart from the database and run behind the front end's o
 - **End to end:** the front end's own HTTP client runs against the compose stack, and a generated Postman collection walks every operation.
 - **Every fix ships with a test that fails without it.**
 
+## Contract decisions
+
+Where the mock and the front end's comments disagreed, these were decided with the front end (AP-47), and the front end follows them:
+
+- **Who creates classrooms:** platform admins only.
+- **What a non-member platform admin sees:** they manage, but neither read unreleased readings nor record without membership.
+- **Link tokens** (invitation, guardian consent, host application) go only to their recipient, and to the client in demo mode only, as `devToken`. A signed-in invitee accepts an invitation from their own list by its ID, with no link.
+- **A removed device's readings:** its released values stay in exports and on public pages.
+- **Future-dated observations:** one rule across upload, submit and batch, the platform setting `future_observations`, `flag` by default.
+- **The `credit` flag** stays.
+- **Configuration with no write API** gets admin operations here, with their screens in the front end (AP-48).
+- **CSV exports** stay whole in the JSON answer, up to 100,000 values.
+
 ## Open questions
 
-Contract questions with the front end:
-
-- **Who creates classrooms.** The service comment says heads and platform admins; the mock lets only platform admins. This design follows the mock.
-- **What a non-member platform admin sees.** The mock shows them unreleased readings on the lab page and in a device's readings, and its grid lets them record. Here they manage but neither read nor record without membership.
-- **Link tokens.** The mock returns invitation, guardian and host-application tokens to the client; the comments say they are only sent. Here they are returned in demo mode only.
-- **A removed device's readings:** whether they stay in exports and on public pages.
-- **Future-dated observations:** one rule across upload, submit and batch.
-- **The `credit` flag,** which the UI always sends as false.
-
-Design questions:
 
 - **How sensors reach SAM.** The current agreement is that they send signed readings to SAM directly. The relay cannot alter a signed reading, so either path fits this design.
 - **Guardian links** have no expiry; a new request replaces the link. Whether they should expire.
