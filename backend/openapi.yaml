@@ -377,6 +377,33 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /me/badges:
+    get:
+      tags:
+        - Profile
+      operationId: profile.badges
+      summary: Badges
+      description: >-
+        The signed-in user's badges from Learn: the ones they earned, and the ones still to earn
+        that
+
+        apply to them (the required badges and their classrooms' badges).
+
+
+        Access: signed-in users. Classroom roles are checked on the server.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProfileBadge"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /me/guardian-consent:
     post:
       tags:
@@ -2905,6 +2932,16 @@ components:
         - requestId
         - code
       additionalProperties: false
+    BadgeKind:
+      type: string
+      enum:
+        - required
+        - classroom
+        - achievement
+      description: "Where a badge comes from. `required`: a platform module everyone must pass to become a
+        community scientist (Science, Measurements). `classroom`: one classroom's own module, which
+        that classroom may require of its contributors. `achievement`: a milestone such as a
+        streak."
     Calculation:
       type: object
       properties:
@@ -5056,6 +5093,55 @@ components:
         - primaryText
         - secondaryText
       additionalProperties: false
+    ProfileBadge:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+          description: A registry or UI icon name.
+        color:
+          type: string
+          description: Medal color, as a CSS color.
+        kind:
+          $ref: "#/components/schemas/BadgeKind"
+        classroomId:
+          type:
+            - string
+            - "null"
+          description: The classroom whose module awards it; null for platform badges.
+        requiredByClassroom:
+          type: boolean
+          description: A classroom badge its classroom requires of every contributor.
+        earnedAt:
+          type:
+            - string
+            - "null"
+          description: When they earned it; null while still to earn.
+        classroomName:
+          type:
+            - string
+            - "null"
+          description: The awarding classroom's name, for a classroom badge.
+      required:
+        - classroomId
+        - classroomName
+        - color
+        - description
+        - earnedAt
+        - icon
+        - id
+        - kind
+        - name
+        - requiredByClassroom
+      additionalProperties: false
+      description: A badge as a person's profile shows it. Badges belong to the person, not a classroom,
+        so they carry over when the person joins another classroom.
     ProfileConfirmPhoneVerificationBody:
       type: object
       properties:
@@ -5340,6 +5426,11 @@ components:
               additionalProperties: false
             - type: "null"
           description: Who they are, only when they turned on their public profile.
+        badges:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileBadge"
+          description: Badges they earned, only with a public profile (never for a minor).
         classrooms:
           type: array
           items:
@@ -5365,6 +5456,7 @@ components:
         - content
         - participantId
         - profile
+        - badges
         - classrooms
         - total
         - recent

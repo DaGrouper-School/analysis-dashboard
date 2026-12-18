@@ -30,6 +30,7 @@ import type {
 	RegistryChange,
 	PhoneChallenge,
 	PlaceSuggestion,
+	ProfileBadge,
 	ProfileInput,
 	CreateLabInput,
 	CsvExport,
@@ -106,6 +107,11 @@ export interface ProfileService {
 	 * participant ID. Refused for a minor.
 	 */
 	setPublicProfile(show: boolean): Promise<User>;
+	/**
+	 * The signed-in user's badges from Learn: the ones they earned, and the ones still to earn that
+	 * apply to them (the required badges and their classrooms' badges).
+	 */
+	badges(): Promise<ProfileBadge[]>;
 	/**
 	 * Marks the user as under 18 and sends their guardian a consent link (AP-04). Asking again
 	 * sends a new link; the old one stops working and consent is pending until answered.

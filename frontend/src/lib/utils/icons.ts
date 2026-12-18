@@ -133,6 +133,8 @@ export const UI_ICONS = {
 		{ cx: 12, cy: 12, r: 3 }
 	],
 	check: [{ d: 'm5 12.5 4.5 4.5L19 7.5' }],
+	award: [{ cx: 12, cy: 9, r: 6 }, { d: 'M8.5 14 7 22l5-3 5 3-1.5-8' }],
+	lock: [{ x: 5, y: 11, width: 14, height: 10, rx: 2 }, { d: 'M8 11V7a4 4 0 0 1 8 0v4' }],
 	search: [{ cx: 11, cy: 11, r: 6.5 }, { d: 'm20 20-4.2-4.2' }],
 	close: [{ d: 'M6 6l12 12M18 6 6 18' }],
 	download: [{ d: 'M12 4v11M7 10l5 5 5-5M5 20h14' }],

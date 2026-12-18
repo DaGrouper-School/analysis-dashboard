@@ -168,6 +168,13 @@ export const routes: Route[] = [
 		args: [true]
 	},
 	{
+		method: 'profile.badges',
+		http: 'GET',
+		path: '/me/badges',
+		access: 'user',
+		response: 'ProfileBadge[]'
+	},
+	{
 		method: 'profile.requestGuardianConsent',
 		http: 'POST',
 		path: '/me/guardian-consent',

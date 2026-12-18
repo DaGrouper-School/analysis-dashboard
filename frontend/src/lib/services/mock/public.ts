@@ -27,6 +27,7 @@ import { keyValues } from '#lib/features/measurements/key-values.ts';
 import { deviceTypeColor, deviceTypeIcon, deviceTypeOf } from '#lib/utils/labels.ts';
 import { ServiceError, type PublicService } from '../types';
 import { publicCutoff } from '#lib/domain/permissions.ts';
+import { badgesOf } from './badges';
 import { canIn } from './classrooms';
 
 /** A contributor profile lists this many of their latest values. */
@@ -528,19 +529,21 @@ export function createMockPublic({
 				}
 			}
 			contributions.sort((a, b) => b.observedAt.localeCompare(a.observedAt));
+			const isPublic = user.publicProfile && !user.minor;
 			return {
 				content: structuredClone(state.siteContent),
 				participantId: user.participantId,
 				// Shown only by their own choice in Settings, and never for a minor.
-				profile:
-					user.publicProfile && !user.minor
-						? {
-								fullName: user.fullName,
-								email: user.email,
-								role: user.role,
-								avatarUrl: user.avatarUrl
-							}
-						: null,
+				profile: isPublic
+					? {
+							fullName: user.fullName,
+							email: user.email,
+							role: user.role,
+							avatarUrl: user.avatarUrl
+						}
+					: null,
+				// Badges are part of who they are: shown with a public profile only.
+				badges: isPublic ? badgesOf(state, user, true) : [],
 				classrooms: [...classrooms].map(([id, name]) => ({ id, name })),
 				total: contributions.length,
 				recent: contributions.slice(0, CONTRIBUTOR_RECENT)

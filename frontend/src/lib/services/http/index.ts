@@ -27,6 +27,7 @@ import type {
 	RegistryChange,
 	PhoneChallenge,
 	PlaceSuggestion,
+	ProfileBadge,
 	ProfileInput,
 	CurrentConditions,
 	CsvExport,
@@ -102,6 +103,7 @@ export function createHttpServices(baseUrl: string): Services {
 			updateAddress: (address: Address) => request<User>('PUT', '/me/address', address),
 			completeOnboarding: () => request<User>('POST', '/me/onboarding/complete'),
 			setPublicProfile: (show) => request<User>('PUT', '/me/public-profile', { show }),
+			badges: () => request<ProfileBadge[]>('GET', '/me/badges'),
 			// The backend sends the guardian their link; it is never returned to the minor.
 			requestGuardianConsent: (input) =>
 				request<GuardianConsent>('POST', '/me/guardian-consent', input),

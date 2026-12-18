@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BadgeShelf from '#lib/features/learning/BadgeShelf.svelte';
 	import { resolve } from '$app/paths';
 	import PublicShell from '#lib/components/PublicShell.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -61,6 +62,10 @@
 			</p>
 		{/if}
 	</header>
+
+	{#if data.badges.length}
+		<div class="mt-8"><BadgeShelf badges={data.badges} /></div>
+	{/if}
 
 	<section class="mt-8" aria-labelledby="contributions-heading">
 		<h2 id="contributions-heading" class="font-display text-2xl">Contributions</h2>

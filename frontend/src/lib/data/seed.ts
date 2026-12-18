@@ -242,12 +242,6 @@ const siteContent: MockDbState['siteContent'] = {
 		},
 		{ id: 'learn', label: 'Learn', description: 'What the measurements mean.', href: null },
 		{
-			id: 'train',
-			label: 'Train',
-			description: 'Courses for taking good measurements.',
-			href: null
-		},
-		{
 			id: 'cop32',
 			label: 'COP32 Addis',
 			description: 'The network on its way to COP32 in Addis Ababa.',
@@ -1611,6 +1605,199 @@ const observationTemplates: ObservationTemplate[] = [
 ];
 
 /** Readiness questions for hosting a classroom (AP-30). Draft for the programme team to replace. */
+/**
+ * Mock badges for the Learn demo (education platform plan): Science and Measurements are required
+ * to become a community scientist; each classroom has one badge from its own module; the rest are
+ * achievements. Rewards go to learning and careful work, never to the number of readings (AP-19).
+ */
+const badges: MockDbState['badges'] = [
+	{
+		id: 'bdg_science',
+		name: 'Science foundations',
+		description: 'Passed the Science theme: the water cycle, weather and climate, and how we know.',
+		icon: 'flask',
+		color: '#2f7ff0',
+		kind: 'required',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_measurements',
+		name: 'Measurements',
+		description: 'Passed the Measurements theme: field protocols, instruments and good readings.',
+		icon: 'gauge',
+		color: '#3cc04b',
+		kind: 'required',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_trinity_soil',
+		name: 'Highland soils',
+		description: "Completed Trinity Lab Classroom's soil moisture and soil temperature module.",
+		icon: 'soil',
+		color: '#a0612a',
+		kind: 'classroom',
+		classroomId: 'cls_trinity',
+		requiredByClassroom: true
+	},
+	{
+		id: 'bdg_nassau_ocean',
+		name: 'Ocean measurements',
+		description:
+			"Completed Bay Street Classroom's ocean module: tides, sea temperature and salinity.",
+		icon: 'waves',
+		color: '#00bdff',
+		kind: 'classroom',
+		classroomId: 'cls_nassau',
+		requiredByClassroom: true
+	},
+	{
+		id: 'bdg_hargeisa_dryland',
+		name: 'Dryland rain',
+		description: "Completed Hargeisa Science Club's module on rain in dry seasons and dust.",
+		icon: 'sun',
+		color: '#f6921e',
+		kind: 'classroom',
+		classroomId: 'cls_hargeisa',
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_orientation',
+		name: 'Orientation complete',
+		description: 'Consent, safety, safeguarding and the CARE principles.',
+		icon: 'compass',
+		color: '#7a5af5',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_rain_catcher',
+		name: 'Rain Catcher',
+		description: 'Passed the rainfall protocol competence check.',
+		icon: 'rain',
+		color: '#00bdff',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_station_keeper',
+		name: 'Station Keeper',
+		description: 'Completed the air temperature and weather station module.',
+		icon: 'station',
+		color: '#f6921e',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_lab_in_a_bag',
+		name: 'Lab in a Bag ready',
+		description: 'Can power, pair, sync and troubleshoot the Lab in a Bag kit.',
+		icon: 'device',
+		color: '#e8457a',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_certified',
+		name: 'Certified community scientist',
+		description: 'Passed Science, Measurements and a facilitator competence check.',
+		icon: 'award',
+		color: '#238a30',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_streak_30',
+		name: '30-day streak',
+		description: 'A lesson or a good-quality reading every day for 30 days, none flagged.',
+		icon: 'history',
+		color: '#e8457a',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_first_reviewed',
+		name: 'First reviewed reading',
+		description: 'A reading of theirs passed review and was released.',
+		icon: 'review',
+		color: '#3cc04b',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	},
+	{
+		id: 'bdg_mentor',
+		name: 'Mentor',
+		description: 'Ran 10 competence checks for their classroom.',
+		icon: 'users',
+		color: '#7a5af5',
+		kind: 'achievement',
+		classroomId: null,
+		requiredByClassroom: false
+	}
+];
+
+/** Which badges each demo account has earned, and when. */
+const earnedBadges: MockDbState['earnedBadges'] = Object.entries({
+	usr_sarah: {
+		bdg_orientation: '2026-09-02',
+		bdg_science: '2026-09-10',
+		bdg_measurements: '2026-09-18',
+		bdg_rain_catcher: '2026-09-25',
+		bdg_nassau_ocean: '2026-10-04',
+		bdg_station_keeper: '2026-10-09',
+		bdg_first_reviewed: '2026-10-21',
+		bdg_streak_30: '2026-11-20'
+	},
+	usr_abebe: {
+		bdg_orientation: '2026-09-05',
+		bdg_science: '2026-09-14',
+		bdg_measurements: '2026-09-22',
+		bdg_rain_catcher: '2026-09-29',
+		bdg_lab_in_a_bag: '2026-10-02',
+		bdg_certified: '2026-10-06',
+		bdg_trinity_soil: '2026-10-15',
+		bdg_first_reviewed: '2026-10-20'
+	},
+	usr_marcus: {
+		bdg_orientation: '2026-09-03',
+		bdg_science: '2026-09-08'
+	},
+	usr_leila: {
+		bdg_orientation: '2026-08-20',
+		bdg_science: '2026-08-24',
+		bdg_measurements: '2026-08-29',
+		bdg_station_keeper: '2026-09-04',
+		bdg_lab_in_a_bag: '2026-09-04'
+	},
+	usr_tesfaye: {
+		bdg_orientation: '2026-08-28',
+		bdg_science: '2026-09-01',
+		bdg_measurements: '2026-09-07',
+		bdg_lab_in_a_bag: '2026-09-12',
+		bdg_certified: '2026-09-15',
+		bdg_trinity_soil: '2026-09-30',
+		bdg_mentor: '2026-11-12'
+	},
+	usr_liya: {
+		bdg_orientation: '2026-10-08',
+		bdg_science: '2026-10-19'
+	}
+} satisfies Record<string, Record<string, string>>).flatMap(([userId, earned]) =>
+	Object.entries(earned).map(([badgeId, day]) => ({
+		userId,
+		badgeId,
+		earnedAt: `${day}T12:00:00.000Z`
+	}))
+);
+
 const hostQuestions: MockDbState['hostQuestions'] = [
 	{
 		id: 'storage',
@@ -1727,6 +1914,8 @@ export function createSeed(): Omit<MockDbState, 'version'> {
 			readingIds: readings.map((r) => r.id),
 			observationIds: observations.map((o) => o.id)
 		},
+		badges,
+		earnedBadges,
 		hostQuestions,
 		hostApplications,
 		samSources: [
