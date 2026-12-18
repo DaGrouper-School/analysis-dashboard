@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BadgeShelf from '#lib/features/learning/BadgeShelf.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import VerticalTabs, { type TabItem } from '#lib/components/VerticalTabs.svelte';
 	import { resolve } from '$app/paths';
 	import PublicShell from '#lib/components/PublicShell.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
@@ -20,6 +22,23 @@
 	const ROLE_LABELS: Record<string, string> = CLASSROOM_ROLE_LABELS;
 	const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 	const pager = new Pager(() => data.recent);
+
+	/** Each tab's icon, also drawn by its section title, as on Settings. */
+	const ICONS = { contributions: 'readings', badges: 'award' };
+	type Tab = keyof typeof ICONS;
+	let tab = $state<Tab>();
+	// Badges are part of who they are, so the tab shows with a public profile only.
+	const tabs = $derived<TabItem<Tab>[]>([
+		{
+			id: 'contributions',
+			label: 'Contributions',
+			icon: ICONS.contributions,
+			count: data.total
+		},
+		...(data.profile
+			? [{ id: 'badges' as const, label: 'Badges', icon: ICONS.badges, count: data.badges.length }]
+			: [])
+	]);
 </script>
 
 <svelte:head><title>{title} · {data.content.hero.eyebrow}</title></svelte:head>
@@ -63,63 +82,69 @@
 		{/if}
 	</header>
 
-	{#if data.badges.length}
-		<div class="mt-8"><BadgeShelf badges={data.badges} /></div>
-	{/if}
-
-	<section class="mt-8" aria-labelledby="contributions-heading">
-		<h2 id="contributions-heading" class="font-display text-2xl">Contributions</h2>
-		<p class="mt-1 text-sm text-muted">
-			Released values recorded by this participant{data.total > data.recent.length
-				? `, latest ${data.recent.length} of ${data.total}`
-				: ''}.
-		</p>
-		<div class="card mt-4 overflow-x-auto p-0">
-			<table class="w-full min-w-[36rem] text-left text-sm">
-				<thead class="text-xs text-muted">
-					<tr class="border-b border-line">
-						<th class="px-4 py-3 font-medium">Observed</th>
-						<th class="px-4 py-3 font-medium">Reading</th>
-						<th class="px-4 py-3 text-right font-medium">Value</th>
-						<th class="px-4 py-3 font-medium">Classroom</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-line">
-					{#each pager.rows as c, i (i)}
-						<tr>
-							<td class="px-4 py-2.5 whitespace-nowrap">
-								{dateTime.format(new Date(c.observedAt))}
-							</td>
-							<td class="px-4 py-2.5">
-								<a
-									class="link"
-									href={resolve('/classrooms/[classroom]/[parameter]', {
-										classroom: c.classroomId,
-										parameter: c.parameterId
-									})}>{c.parameterLabel}</a
-								>
-							</td>
-							<td class="px-4 py-2.5 text-right font-mono text-ink tabular-nums">
-								{formatValue(c.value, c.unit, c.valueType)}
-							</td>
-							<td class="px-4 py-2.5">
-								<a
-									class="hover:text-ink"
-									href={resolve('/classrooms/[classroom]', { classroom: c.classroomId })}
-									>{c.classroomName}</a
-								>
-							</td>
-						</tr>
-					{:else}
-						<tr>
-							<td class="px-4 py-6 text-center text-muted" colspan="4">
-								Nothing released yet. Values show here once their classroom releases them.
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-		<Pagination class="mt-3" {pager} />
-	</section>
+	<div class="mt-8">
+		<VerticalTabs {tabs} bind:active={tab} label="Contributor">
+			{#if tab === 'badges'}
+				<BadgeShelf badges={data.badges} icon={ICONS.badges} />
+			{:else}
+				<section class="card overflow-hidden pb-0" aria-labelledby="contributions-heading">
+					<h2 id="contributions-heading" class="flex items-center gap-2 text-lg font-semibold">
+						<Icon name={ICONS.contributions} class="size-5 text-muted" /> Contributions
+					</h2>
+					<p class="mt-1 text-sm text-muted">
+						Released values recorded by this participant{data.total > data.recent.length
+							? `, latest ${data.recent.length} of ${data.total}`
+							: ''}.
+					</p>
+					<div class="-mx-6 mt-4 overflow-x-auto border-t border-line">
+						<table class="w-full min-w-[36rem] text-left text-sm">
+							<thead class="text-xs text-muted">
+								<tr class="border-b border-line">
+									<th class="px-4 py-3 font-medium">Observed</th>
+									<th class="px-4 py-3 font-medium">Reading</th>
+									<th class="px-4 py-3 text-right font-medium">Value</th>
+									<th class="px-4 py-3 font-medium">Classroom</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-line">
+								{#each pager.rows as c, i (i)}
+									<tr>
+										<td class="px-4 py-2.5 whitespace-nowrap">
+											{dateTime.format(new Date(c.observedAt))}
+										</td>
+										<td class="px-4 py-2.5">
+											<a
+												class="link"
+												href={resolve('/classrooms/[classroom]/[parameter]', {
+													classroom: c.classroomId,
+													parameter: c.parameterId
+												})}>{c.parameterLabel}</a
+											>
+										</td>
+										<td class="px-4 py-2.5 text-right font-mono text-ink tabular-nums">
+											{formatValue(c.value, c.unit, c.valueType)}
+										</td>
+										<td class="px-4 py-2.5">
+											<a
+												class="hover:text-ink"
+												href={resolve('/classrooms/[classroom]', { classroom: c.classroomId })}
+												>{c.classroomName}</a
+											>
+										</td>
+									</tr>
+								{:else}
+									<tr>
+										<td class="px-4 py-6 text-center text-muted" colspan="4">
+											Nothing released yet. Values show here once their classroom releases them.
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					<Pagination class="-mx-6 border-t border-line px-6 py-3" {pager} />
+				</section>
+			{/if}
+		</VerticalTabs>
+	</div>
 </PublicShell>
