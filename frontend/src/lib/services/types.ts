@@ -47,6 +47,7 @@ import type {
 	PublicStation,
 	SiteContent,
 	RawPage,
+	RawRow,
 	RawPaging,
 	RawQuery,
 	CurrentConditions,
@@ -294,6 +295,11 @@ export interface LabService {
 	listClassroomDevices(classroomId: string): Promise<Device[]>;
 	/** One device's readings, newest first, for anyone who can view its classroom. */
 	deviceReadings(deviceId: string, limit?: number): Promise<Reading[]>;
+	/**
+	 * A classroom's latest values entered by hand, newest first: its manual devices' readings and
+	 * its field observations, one row a value, at most `limit` (default 200). Members only.
+	 */
+	manualRecords(classroomId: string, limit?: number): Promise<RawRow[]>;
 	/** Labs the user may record observations in, with their registered devices. */
 	observationTargets(): Promise<ObservationTarget[]>;
 	/**

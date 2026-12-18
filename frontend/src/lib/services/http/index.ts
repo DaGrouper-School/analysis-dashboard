@@ -37,6 +37,7 @@ import type {
 	PublicParameterPage,
 	PublicStation,
 	RawPage,
+	RawRow,
 	Device,
 	Lab,
 	LabDetail,
@@ -279,6 +280,11 @@ export function createHttpServices(baseUrl: string): Services {
 				request<Reading[]>(
 					'GET',
 					`/devices/${encodeURIComponent(deviceId)}/readings?limit=${limit}`
+				),
+			manualRecords: (classroomId, limit = 200) =>
+				request<RawRow[]>(
+					'GET',
+					`/classrooms/${encodeURIComponent(classroomId)}/manual-records?limit=${limit}`
 				),
 			observationTargets: () => request<ObservationTarget[]>('GET', '/me/observation-targets'),
 			submitObservation: (input, options = { credit: false }) =>

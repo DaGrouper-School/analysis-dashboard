@@ -155,5 +155,30 @@ func TestRawTable(t *testing.T) {
 		if status, _ := call(p, "POST", "/exports/raw", map[string]any{"classroomId": c.ID, "page": 1, "pageSize": 25}, nil); status != 404 {
 			t.Errorf("%s: %d", name, status)
 		}
+		if status, _ := call(p, "GET", "/classrooms/"+c.ID+"/manual-records", nil, nil); status != 404 {
+			t.Errorf("%s's manual records: %d", name, status)
+		}
+	}
+
+	// Manual records: a rain gauge read by hand and the field observations,
+	// newest first, never the station's own readings.
+	var gauge labs.DeviceView
+	if status, no := call(head, "POST", "/labs/"+roof.ID.String()+"/devices", map[string]any{"name": "Roof gauge", "type": "manual_rain_gauge", "identifier": ""}, &gauge); status != 200 {
+		t.Fatalf("a gauge: %d %+v", status, no)
+	}
+	deliver(t, e, "")
+	read := base.Add(36 * time.Hour)
+	if status, no := call(head, "POST", "/labs/"+roof.ID.String()+"/observations", map[string]any{"credit": false, "templateId": "rain_gauge_reading",
+		"labId": roof.ID, "deviceId": gauge.ID, "observedAt": read.Format(time.RFC3339),
+		"values": map[string]any{"rain_gauge_daily_accumulation": 4.5}, "location": nil}, nil); status != 200 {
+		t.Fatalf("a gauge reading: %d %+v", status, no)
+	}
+	var manual []labs.RawRow
+	if status, no := call(head, "GET", "/classrooms/"+c.ID+"/manual-records", nil, &manual); status != 200 || len(manual) != 3 ||
+		manual[0].SourceID != gauge.ID.String() || manual[0].ObservedAt.Unix() != read.Unix() || manual[1].SourceKind != "field" || manual[2].SourceKind != "field" {
+		t.Errorf("manual records: %d %+v %+v", status, manual, no)
+	}
+	if call(head, "GET", "/classrooms/"+c.ID+"/manual-records?limit=1", nil, &manual); len(manual) != 1 || manual[0].SourceID != gauge.ID.String() {
+		t.Errorf("one manual record: %+v", manual)
 	}
 }

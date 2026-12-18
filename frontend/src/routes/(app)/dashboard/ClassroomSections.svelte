@@ -59,7 +59,7 @@
 				/>
 			</div>
 		{:else if active === 'records'}
-			<RecordsPanel records={data.records} canRecord={data.canRecord} {parameters} />
+			<RecordsPanel classroomId={station.classroom.id} canRecord={data.canRecord} {parameters} />
 		{:else if active === 'complete'}
 			<ClassroomCompleteness completeness={station.completeness} />
 		{:else if active === 'about' && data.about}

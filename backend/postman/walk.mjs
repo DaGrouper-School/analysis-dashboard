@@ -73,6 +73,13 @@ export const steps = [
 	{ op: 'publicSite.station', params: { classroomId: '{{trinityId}}' } },
 	{ op: 'publicSite.parameter', params: { classroomId: '{{trinityId}}', parameterId: 'air_temperature' } },
 	{ op: 'publicSite.profile', params: { classroomId: '{{trinityId}}' } },
+	{
+		op: 'labs.manualRecords',
+		as: 'tesfaye',
+		params: { classroomId: '{{trinityId}}' },
+		query: { limit: 50 },
+		check: 'json.length > 0 && json.every((r) => r.sourceKind === "field" || r.sourceName.includes("gauge"))'
+	},
 	{ op: 'publicSite.contributor', params: { participantId: '{{abelParticipant}}' } },
 
 	// Platform configuration.

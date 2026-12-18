@@ -3,12 +3,9 @@ import { resolve } from '$app/paths';
 import { services } from '#lib/services/index.ts';
 import { selectSensor } from '#lib/utils/sensor-selection.ts';
 import { domainsHref } from '#lib/utils/site.ts';
-import type { MemberConsent, RawRow } from '#lib/domain/types.ts';
+import type { MemberConsent } from '#lib/domain/types.ts';
 import type { PageLoad } from './$types';
 import type { PageLoad as DetailsLoad } from './details/$types';
-
-/** How many recent records the Manual records tab loads, then pages ten at a time. */
-const RECORDS = 200;
 
 /**
  * The dashboard (AP-45): one classroom at a time, with the same overview as its public page. Its
@@ -24,26 +21,21 @@ export const load: PageLoad = (event) => {
 		redirect(307, domainsHref(classroom, event.url.searchParams.get('device')));
 	}
 	if (tab) redirect(307, resolve('/(app)/dashboard/classrooms') + event.url.search);
-	// The overview shows no Manual records: only the Classrooms page loads them.
-	return _loadDashboard(event, { records: false });
+	return _loadDashboard(event);
 };
 
 /**
  * The dashboard's data, also loaded by the Classrooms page. Its name starts with `_`: SvelteKit
- * refuses any other export from a page module. Without `records`, the Manual records come back
- * empty: they are read from the raw export, one query a device, which the overview never shows.
+ * refuses any other export from a page module. Manual records are not part of it: their tab loads
+ * them when it opens.
  */
-export async function _loadDashboard(
-	{
-		url,
-		parent,
-		depends
-	}: Pick<Parameters<PageLoad>[0] | Parameters<DetailsLoad>[0], 'url' | 'parent' | 'depends'>,
-	{ records: withRecords = true }: { records?: boolean } = {}
-) {
+export async function _loadDashboard({
+	url,
+	depends
+}: Pick<Parameters<PageLoad>[0] | Parameters<DetailsLoad>[0], 'url' | 'depends'>) {
 	depends('app:classroom');
-	const [{ deviceTypes }, selection] = await Promise.all([parent(), selectSensor(url)]);
-	const { device, classroom, devices } = selection;
+	const selection = await selectSensor(url);
+	const { device, classroom } = selection;
 	// Another classroom, opened from the globe or a public link: its public data, in the app.
 	const asked = url.searchParams.get('classroom');
 	const visiting =
@@ -53,9 +45,7 @@ export async function _loadDashboard(
 	// The About tab: the classroom shown, whether it is the user's or one they are visiting.
 	const shownId = visiting?.classroom.id ?? classroom?.id;
 	const aboutLoading = shownId ? services.publicSite.profile(shownId).catch(() => null) : null;
-	// Hand-entered devices and field observations are what people record; a station sends its own.
-	const manual = devices.filter((d) => deviceTypes.find((t) => t.id === d.type)?.manual);
-	const [readings, lab, labs, station, consent, records, detail] = await Promise.all([
+	const [readings, lab, labs, station, consent, detail] = await Promise.all([
 		// The device's recent readings, for the last GPS position a sync starts from. Its tiles
 		// and cards come with the station, the same as on the public page.
 		device ? services.labs.deviceReadings(device.id, 50) : [],
@@ -64,24 +54,6 @@ export async function _loadDashboard(
 		classroom ? services.publicSite.station(classroom.id) : null,
 		// Only the head and facilitators may see guardian consent; everyone else sees none.
 		classroom ? services.classrooms.listConsent(classroom.id).catch((): MemberConsent[] => []) : [],
-		classroom && withRecords
-			? Promise.all(
-					[...manual.map((d) => d.id), 'field'].map((sourceId) =>
-						services.exports
-							.rawValues(
-								{ classroomId: classroom.id, sourceId, sort: 'time', order: 'desc' },
-								{ page: 1, pageSize: RECORDS }
-							)
-							.then((page) => page.rows)
-							.catch((): RawRow[] => [])
-					)
-				).then((pages) =>
-					pages
-						.flat()
-						.sort((a, b) => b.observedAt.localeCompare(a.observedAt))
-						.slice(0, RECORDS)
-				)
-			: [],
 		// Members, invitations and settings for the People and Settings tabs.
 		classroom ? services.classrooms.get(classroom.id) : null
 	]);
@@ -97,7 +69,6 @@ export async function _loadDashboard(
 		labs,
 		station,
 		detail,
-		consent,
-		records
+		consent
 	};
 }

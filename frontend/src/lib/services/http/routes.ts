@@ -450,6 +450,18 @@ export const routes: Route[] = [
 		args: ['x1', 100]
 	},
 	{
+		method: 'labs.manualRecords',
+		http: 'GET',
+		path: '/classrooms/{classroomId}/manual-records',
+		access: 'user',
+		query: { limit: { type: 'integer', description: 'Default 200, at most 500.' } },
+		response: 'RawRow[]',
+		errors: [404],
+		notes:
+			"The Manual records section: the latest values entered by hand, from the classroom's manual devices and its field observations, newest first. No totals or filters, so it stays a quick read.",
+		args: ['x1', 200]
+	},
+	{
 		method: 'labs.observationTargets',
 		http: 'GET',
 		path: '/me/observation-targets',

@@ -6,7 +6,6 @@ export type Section = 'devices' | 'labs' | 'records' | 'complete' | 'about' | 'p
 interface SectionCounts {
 	devices: number;
 	labs: number;
-	records: number;
 	members: number;
 }
 
@@ -25,7 +24,7 @@ export function sectionTabs(
 		...(who.head
 			? [{ id: 'labs' as const, label: 'Labs', icon: 'flask', count: counts.labs }]
 			: []),
-		{ id: 'records', label: 'Manual records', icon: 'clipboard', count: counts.records },
+		{ id: 'records', label: 'Manual records', icon: 'clipboard' },
 		{ id: 'complete', label: 'Completeness', icon: 'check' },
 		{ id: 'about', label: 'About', icon: 'info' },
 		...(who.managesPeople

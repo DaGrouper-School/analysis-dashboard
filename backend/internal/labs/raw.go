@@ -1,11 +1,16 @@
 package labs
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dagrouper-school/sam/client"
@@ -147,6 +152,11 @@ func (s rawScope) filters(q RawQuery, without ...string) (client.ObservationQuer
 	if use("parameterId", q.ParameterID) {
 		out.ParameterIDs = []string{q.ParameterID}
 	}
+	// From the start of time when no day is picked: SAM answers a summary
+	// from its hourly rollups only when it has a start, and otherwise reads
+	// every value the classroom holds.
+	epoch := time.Unix(0, 0).UTC()
+	out.From = &epoch
 	if use("from", q.From) {
 		if t, err := time.Parse(day, q.From); err != nil {
 			f["from"] = "Pick a day."
@@ -216,14 +226,12 @@ func (m *Module) rawValues(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx := r.Context()
-	if out.Options, err = m.rawOptions(ctx, as, s, in.RawQuery); err != nil {
+	sums, err := summaries(ctx, as, s, in.RawQuery)
+	if err != nil {
 		return err
 	}
-	sum, err := as.Summarise(ctx, q)
-	if err != nil {
-		return samaccess.Translate(ctx, err)
-	}
-	out.Total = sum.Count
+	out.Options = rawOptions(s, sums)
+	out.Total = sums[rawTotal].Count
 	if out.Rows, err = m.rawRows(ctx, as, s, q, in.RawQuery, page, size); err != nil {
 		return err
 	}
@@ -299,30 +307,77 @@ func AllDevices(ctx context.Context, q db.Querier, classroom uuid.UUID, each fun
 	return rows.Err()
 }
 
+// The summaries the table needs, each of SAM's values minus some of the
+// query's filters: the sites it offers come from every value, the sources
+// from the site's, the parameters from the source's, and the days from
+// all but the dates; the total from the whole query.
+const (
+	rawEverything = iota
+	rawInSite
+	rawInSource
+	rawSpan
+	rawTotal
+)
+
+var rawWithout = [...][]string{
+	rawEverything: {"labId", "sourceId", "parameterId", "from", "to"},
+	rawInSite:     {"sourceId", "parameterId", "from", "to"},
+	rawInSource:   {"parameterId", "from", "to"},
+	rawSpan:       {"from", "to"},
+	rawTotal:      nil,
+}
+
+// summaries are SAM's summaries for the table, by the consts above. A
+// filter the query leaves empty makes two of them the same question, as
+// with no filters all five are, so SAM is asked each distinct one once,
+// all at the same time.
+func summaries(ctx context.Context, as *client.Client, s rawScope, q RawQuery) ([len(rawWithout)]client.Summary, error) {
+	var out [len(rawWithout)]client.Summary
+	asked := map[string][]int{}
+	queries := map[string]client.ObservationQuery{}
+	for i, without := range rawWithout {
+		sq, _ := s.filters(q, without...)
+		key, err := json.Marshal(sq)
+		if err != nil {
+			return out, err
+		}
+		asked[string(key)] = append(asked[string(key)], i)
+		queries[string(key)] = sq
+	}
+	var (
+		wg    sync.WaitGroup
+		mu    sync.Mutex
+		first error
+	)
+	for key, sq := range queries {
+		wg.Go(func() {
+			sum, err := as.Summarise(ctx, sq)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				first = cmp.Or(first, samaccess.Translate(ctx, err))
+				return
+			}
+			for _, i := range asked[key] {
+				out[i] = sum
+			}
+		})
+	}
+	wg.Wait()
+	return out, first
+}
+
 // rawOptions are the filters the table offers, narrowing in order, site
 // then source then parameter, each offering only what the ones before it
 // leave; the days span the values the other filters match.
-func (m *Module) rawOptions(ctx context.Context, as *client.Client, s rawScope, q RawQuery) (RawOptions, error) {
-	summary := func(without ...string) (client.Summary, error) {
-		sq, _ := s.filters(q, without...)
-		sum, err := as.Summarise(ctx, sq)
-		return sum, samaccess.Translate(ctx, err)
-	}
-	all := []string{"labId", "sourceId", "parameterId", "from", "to"}
+func rawOptions(s rawScope, sums [len(rawWithout)]client.Summary) RawOptions {
 	out := RawOptions{ParameterIDs: []string{}, Sources: []RawSource{}, Sites: []RawSite{}}
-	everything, err := summary(all...)
-	if err != nil {
-		return out, err
-	}
-	for _, space := range everything.Spaces {
+	for _, space := range sums[rawEverything].Spaces {
 		if l, ok := s.bySpace[space]; ok && !slices.ContainsFunc(out.Sites, func(x RawSite) bool { return x.ID == l.ID }) {
 			out.Sites = append(out.Sites, RawSite{ID: l.ID, Name: l.Name})
 		}
 	}
-	inSite, err := summary("sourceId", "parameterId", "from", "to")
-	if err != nil {
-		return out, err
-	}
+	inSite := sums[rawInSite]
 	for _, id := range inSite.Devices {
 		if d, ok := s.bySAM[id]; ok {
 			out.Sources = append(out.Sources, RawSource{ID: d.ID.String(), Name: d.Name, Kind: "device"})
@@ -331,22 +386,14 @@ func (m *Module) rawOptions(ctx context.Context, as *client.Client, s rawScope, 
 	if inSite.FieldValues > 0 {
 		out.Sources = append(out.Sources, RawSource{ID: FieldSource, Name: "Field observation", Kind: FieldSource})
 	}
-	inSource, err := summary("parameterId", "from", "to")
-	if err != nil {
-		return out, err
-	}
-	out.ParameterIDs = append(out.ParameterIDs, inSource.Parameters...)
-	span, err := summary("from", "to")
-	if err != nil {
-		return out, err
-	}
-	if span.First != nil && span.Last != nil {
+	out.ParameterIDs = append(out.ParameterIDs, sums[rawInSource].Parameters...)
+	if span := sums[rawSpan]; span.First != nil && span.Last != nil {
 		out.Days = &RawDays{First: span.First.UTC().Format(day), Last: span.Last.UTC().Format(day)}
 	}
 	byName := func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }
 	slices.SortFunc(out.Sources, func(a, b RawSource) int { return byName(a.Name, b.Name) })
 	slices.SortFunc(out.Sites, func(a, b RawSite) int { return byName(a.Name, b.Name) })
-	return out, nil
+	return out
 }
 
 // rawRows are one page of the table from SAM's observation list, newest
@@ -364,11 +411,20 @@ func (m *Module) rawRows(ctx context.Context, as *client.Client, s rawScope, sq 
 		}
 	}
 	sq.Sort, sq.Order = rawSorts[sort], order
-	// SAM gives at most 200 a request, so a larger page is read in steps.
+	records, err := observations(ctx, as, sq, (page-1)*size, size)
+	if err != nil {
+		return nil, err
+	}
+	return m.rows(ctx, s, records)
+}
+
+// observations are up to n of SAM's values for sq from offset, read in
+// steps: SAM gives at most 200 a request.
+func observations(ctx context.Context, as *client.Client, sq client.ObservationQuery, offset, n int) ([]client.ObservationRecord, error) {
 	var records []client.ObservationRecord
-	for len(records) < size {
-		sq.Offset = (page-1)*size + len(records)
-		got, err := as.Observations(ctx, sq, client.PageQuery{Limit: min(size-len(records), 200)})
+	for len(records) < n {
+		sq.Offset = offset + len(records)
+		got, err := as.Observations(ctx, sq, client.PageQuery{Limit: min(n-len(records), 200)})
 		if err != nil {
 			return nil, samaccess.Translate(ctx, err)
 		}
@@ -377,6 +433,12 @@ func (m *Module) rawRows(ctx context.Context, as *client.Client, s rawScope, sq 
 			break
 		}
 	}
+	return records, nil
+}
+
+// rows are SAM's values as the table's rows, each with the participant ID
+// of whoever recorded it.
+func (m *Module) rows(ctx context.Context, s rawScope, records []client.ObservationRecord) ([]RawRow, error) {
 	ids := make([]uuid.UUID, len(records))
 	for i, rec := range records {
 		ids[i] = rec.ReadingID
@@ -417,4 +479,71 @@ func (s rawScope) row(rec client.ObservationRecord, kept map[uuid.UUID]relayed, 
 		}
 	}
 	return row
+}
+
+// The Manual records section's read: the latest values entered by hand.
+const (
+	DefaultManualRecords = 200
+	MaxManualRecords     = MaxRawPage
+)
+
+// manualRecords are a classroom's latest values entered by hand, newest
+// first: its manual devices' readings and its field observations, read
+// from SAM as the member, up to the limit. It asks SAM for no summary,
+// so it costs two reads of the newest values whatever the classroom holds.
+func (m *Module) manualRecords(w http.ResponseWriter, r *http.Request) error {
+	s, as, err := m.rawScope(r, r.PathValue("classroomId"))
+	if err != nil {
+		return err
+	}
+	limit := DefaultManualRecords
+	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n >= 1 {
+		limit = min(n, MaxManualRecords)
+	}
+	ctx := r.Context()
+	out := []RawRow{}
+	if s.classroom.SpaceID == nil {
+		httpx.WriteJSON(w, http.StatusOK, out)
+		return nil
+	}
+	newest := client.ObservationQuery{SpaceID: *s.classroom.SpaceID, Sort: "observed_at", Order: "desc"}
+	field := newest
+	field.Field = true
+	asks := []client.ObservationQuery{field}
+	var manual []uuid.UUID
+	for _, d := range s.devices {
+		if d.SAMDeviceID == nil {
+			continue
+		}
+		t, err := m.reg.DeviceType(ctx, d.Type)
+		if err != nil {
+			return err
+		}
+		if t != nil && t.Manual {
+			manual = append(manual, *d.SAMDeviceID)
+		}
+	}
+	if len(manual) > 0 {
+		slices.SortFunc(manual, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+		devices := newest
+		devices.DeviceIDs = manual
+		asks = append(asks, devices)
+	}
+	got := make([][]client.ObservationRecord, len(asks))
+	errs := make([]error, len(asks))
+	var wg sync.WaitGroup
+	for i, sq := range asks {
+		wg.Go(func() { got[i], errs[i] = observations(ctx, as, sq, 0, limit) })
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	records := slices.Concat(got...)
+	slices.SortStableFunc(records, func(a, b client.ObservationRecord) int { return b.ObservedAt.Compare(a.ObservedAt) })
+	if out, err = m.rows(ctx, s, records[:min(len(records), limit)]); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
