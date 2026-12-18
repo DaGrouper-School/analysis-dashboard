@@ -25,7 +25,7 @@ func TestPermissionsFor(t *testing.T) {
 		{"a visitor named as a head", nil, Head, DefaultSharing, nil, nil},
 		{"someone with no role", person, "", DefaultSharing, nil, nil},
 		{"a platform admin", admin, "", DefaultSharing,
-			[]string{"view", "seeCode", "seeEmails", "manageMembers", "edit", "manageSharing", "viewSharing", "manageDevices", "recordReadings"}, All},
+			[]string{"view", "seeCode", "seeEmails", "manageMembers", "edit", "manageSharing", "viewSharing", "manageDevices"}, All},
 		{"a head", person, Head, narrow,
 			[]string{"view", "seeUnreleased", "openValuePage", "seeCode", "seeSiteCodes", "seeEmails", "manageMembers", "edit", "manageSharing",
 				"viewSharing", "manageConsent", "manageDeviceAlerts", "manageTypeAlerts", "manageDevices", "recordReadings", "releaseData"},
@@ -41,7 +41,7 @@ func TestPermissionsFor(t *testing.T) {
 		{"a researcher", person, Researcher, DefaultSharing, []string{"view", "seeUnreleased", "openValuePage", "seeSiteCodes"}, nil},
 		{"a platform admin who is a researcher", admin, Researcher, narrow,
 			[]string{"view", "seeUnreleased", "openValuePage", "seeCode", "seeSiteCodes", "seeEmails", "manageMembers", "edit", "manageSharing",
-				"viewSharing", "manageDevices", "recordReadings"}, All},
+				"viewSharing", "manageDevices"}, All},
 	} {
 		p := PermissionsFor(c.viewer, c.role, c.sharing)
 		raw, _ := json.Marshal(p)

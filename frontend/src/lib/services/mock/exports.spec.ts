@@ -42,6 +42,21 @@ describe('raw data export', () => {
 		expect(page.terms.licence).toBe('CC BY 4.0');
 	});
 
+	it('keeps a removed device’s values', async () => {
+		await signInAs('g-tesfaye');
+		const query = { classroomId: 'cls_trinity' };
+		const before = await services.exports.rawValues(query, ALL);
+		const device = before.rows.find((r) => r.sourceKind === 'device')!;
+		const ofDevice = (rows: typeof before.rows) =>
+			rows.filter((r) => r.sourceId === device.sourceId).map((r) => r.id);
+		await services.labs.removeDevice(device.sourceId);
+		const after = await services.exports.rawValues(query, ALL);
+		expect(ofDevice(after.rows)).toEqual(ofDevice(before.rows));
+		expect(after.rows.find((r) => r.sourceId === device.sourceId)?.sourceName).toBe(
+			device.sourceName
+		);
+	});
+
 	it('pages the values: each page starts where the last one ended', async () => {
 		await signInAs('g-marcus');
 		const query = { classroomId: 'cls_trinity' };

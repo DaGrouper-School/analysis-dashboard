@@ -85,9 +85,7 @@ func group(t *testing.T, e *apitest.Env, space uuid.UUID, grants []roles.Grant, 
 // sharing settings, every cell the grid marks as SAM's is what SAM decides
 // for a member of that role's group, export included; a platform admin in
 // the admins' group manages devices and nothing else SAM decides; each
-// role adds members in SAM exactly where the grid lets it invite. The
-// grid's recordReadings for a non-member admin is this service's
-// difference with the front end: SAM refuses it.
+// role adds members in SAM exactly where the grid lets it invite.
 func TestRoleGrantsInSAM(t *testing.T) {
 	t.Parallel()
 	e := apitest.New(t)
@@ -151,9 +149,6 @@ func TestRoleGrantsInSAM(t *testing.T) {
 				for _, a := range cell.actions {
 					got, want := results[i].Allowed, cell.allowed(v.perms)
 					i++
-					if v.name == "a platform admin" && cell.name == "recordReadings" {
-						want = false
-					}
 					if got != want {
 						t.Errorf("%s under %+v: %s (%s) is %v in SAM, %v in the grid: %s", v.name, sharing, cell.name, a, got, want, results[i-1].Reason)
 					}

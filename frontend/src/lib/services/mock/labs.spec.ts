@@ -244,6 +244,26 @@ describe('labs (AP-05)', () => {
 		expect(await services.labs.currentConditions()).toEqual([]);
 	});
 
+	it('shows a platform admin who is not a member what the public sees, and lets them record nothing', async () => {
+		await signInAs('g-tesfaye');
+		const device = await services.labs.registerDevice('lab_trinity', deviceInput);
+		const [inReview] = await services.labs.uploadReadings(device.id, [
+			{ ...reading({ lat: 9.01, lng: 38.75 }), observedAt: '2026-10-21T09:00:00.000Z' }
+		]);
+
+		await signInAs('g-leila');
+		const detail = await services.labs.get('lab_trinity');
+		expect(detail.canRecord).toBe(false);
+		expect(detail.readings.length).toBeGreaterThan(0);
+		expect(detail.readings.every((r) => r.observedAt <= '2026-10-20T06:00:00.000Z')).toBe(true);
+		expect((await services.labs.deviceReadings(device.id)).map((r) => r.id)).not.toContain(
+			inReview.id
+		);
+		await expect(
+			services.labs.uploadReadings(device.id, [reading({ lat: 9.01, lng: 38.75 })])
+		).rejects.toMatchObject({ code: 'forbidden' });
+	});
+
 	it('lists a classroom’s devices and one device’s history to its members only', async () => {
 		await signInAs('g-sarah');
 		const devices = await services.labs.listClassroomDevices('cls_nassau');

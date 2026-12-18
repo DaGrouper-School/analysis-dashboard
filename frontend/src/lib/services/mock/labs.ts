@@ -12,6 +12,7 @@ import type {
 	User
 } from '#lib/domain/types.ts';
 import { alertsFor } from '#lib/domain/alerts.ts';
+import { publicCutoff } from '#lib/domain/permissions.ts';
 import {
 	isValidGeoPoint,
 	validateDevice,
@@ -124,6 +125,12 @@ function minorSafe(state: MockDbState, user: User, point: GeoPoint): GeoPoint {
 
 /** How far the device clock may be off the server's before it is flagged. */
 const CLOCK_TOLERANCE_MS = 5 * 60_000;
+/**
+ * How far ahead a record may be dated. One rule for uploads, observations and offline batches:
+ * a record dated ahead is stored, and SAM flags it, but SAM takes nothing more than a day ahead.
+ */
+const MAX_AHEAD_MS = 86_400_000;
+const TOO_FAR_AHEAD = 'It is dated more than a day ahead.';
 /** The most observations one sync batch may carry. */
 export const SYNC_BATCH_LIMIT = 100;
 
@@ -191,6 +198,16 @@ export function createMockLabs({
 	now: () => number;
 }): LabService {
 	const iso = () => new Date(now()).toISOString();
+
+	/**
+	 * Readings the viewer may see: all of them for a member, and for anyone else, a platform admin
+	 * included, only what the public sees.
+	 */
+	function visible(state: MockDbState, lab: Lab, seeUnreleased: boolean) {
+		if (seeUnreleased) return () => true;
+		const cutoff = publicCutoff(classroomOf(state, lab), now());
+		return (r: { observedAt: string }) => cutoff !== null && r.observedAt <= cutoff;
+	}
 
 	/**
 	 * Checks a manual observation and stores it (AP-16). The backend runs the template's checks
@@ -288,6 +305,7 @@ export function createMockLabs({
 				// Readings of removed devices stay in SAM but leave the lab page.
 				readings: state.readings
 					.filter((r) => devices.some((d) => d.id === r.deviceId))
+					.filter(visible(state, lab, can.seeUnreleased))
 					.sort(newestFirst)
 					.slice(0, 50)
 					.map((r) => toReading(state, r)),
@@ -394,6 +412,7 @@ export function createMockLabs({
 				if (!canManage) throw new ServiceError('forbidden', 'You cannot remove this device.');
 				const sourceId = sourceIdFor(state, device);
 				state.devices = state.devices.filter((d) => d !== device);
+				state.removedDevices.push(device);
 				// SAM keeps past observations; the source just stops accepting new ones.
 				state.samSources = state.samSources.filter((s) => s.sourceId !== sourceId);
 			});
@@ -403,6 +422,9 @@ export function createMockLabs({
 			await delay();
 			inputs.forEach((input, i) => {
 				const errors = validateReading(input);
+				if (!errors.observedAt && Date.parse(input.observedAt) > now() + MAX_AHEAD_MS) {
+					errors.observedAt = TOO_FAR_AHEAD;
+				}
 				if (Object.keys(errors).length) {
 					throw new ServiceError(
 						'invalid_input',
@@ -480,9 +502,10 @@ export function createMockLabs({
 			const state = readDb();
 			const device = state.devices.find((d) => d.id === deviceId);
 			if (!device) throw new ServiceError('not_found', 'Device not found.');
-			accessLab(state, device.labId);
+			const { lab, can } = accessLab(state, device.labId);
 			return state.readings
 				.filter((r) => r.deviceId === deviceId)
+				.filter(visible(state, lab, can.seeUnreleased))
 				.sort(newestFirst)
 				.slice(0, limit)
 				.map((r) => toReading(state, r));
@@ -515,7 +538,7 @@ export function createMockLabs({
 			const errors: Record<string, string> = {};
 			const at = Date.parse(input.observedAt);
 			if (Number.isNaN(at)) errors.observedAt = 'Enter when you observed it.';
-			else if (at > now() + CLOCK_TOLERANCE_MS) errors.observedAt = 'That time is in the future.';
+			else if (at > now() + MAX_AHEAD_MS) errors.observedAt = TOO_FAR_AHEAD;
 			return updateDb(
 				(state) => recordObservation(state, input, options.credit, errors).observation
 			);
@@ -558,6 +581,7 @@ export function createMockLabs({
 					const errors: Record<string, string> = {};
 					const at = Date.parse(record.observation.observedAt);
 					if (Number.isNaN(at)) errors.observedAt = 'Enter when you observed it.';
+					else if (at > receivedAt + MAX_AHEAD_MS) errors.observedAt = TOO_FAR_AHEAD;
 					const clockFlags: ClockFlag[] = [
 						...(clockOff ? (['device_clock_off'] as const) : []),
 						...(!Number.isNaN(sentAt) && at > sentAt + CLOCK_TOLERANCE_MS

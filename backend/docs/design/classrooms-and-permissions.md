@@ -39,10 +39,10 @@ The front end decides every permission with one function, `permissionsFor(viewer
 | `manageDeviceAlerts` | | ✓ | ✓ | | | This service |
 | `manageTypeAlerts` | | ✓ | | | | This service |
 | `manageDevices` | ✓ | ✓ | if `facilitatorsManageDevices` | | | SAM (`device:register`, `device:maintain`) |
-| `recordReadings` | see below | ✓ | ✓ | ✓ | | SAM (submit grant) |
+| `recordReadings` | | ✓ | ✓ | ✓ | | SAM (submit grant) |
 | `releaseData` | | ✓ | if `releasers` is `head_and_facilitators` | | | SAM (`dataset:publish`) |
 
-- The front end's grid lets a non-member admin record. Here an admin records, uploads and reads readings only as a member of the classroom, since the admins group holds no read or submit grant. The front end follows this ([Contract decisions](README.md#contract-decisions)).
+- A platform admin records, uploads and reads unreleased readings only as a member of the classroom, since the admins group holds no read or submit grant ([Contract decisions](README.md#contract-decisions)).
 - A permission marked "This service" is checked by the module before anything is queued or relayed. One marked SAM is also checked here first, so the user gets a clear message, and SAM's refusal is the final word.
 
 ### Classrooms in SAM

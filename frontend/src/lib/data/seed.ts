@@ -1893,6 +1893,7 @@ export function createSeed(): Omit<MockDbState, 'version'> {
 		invitations,
 		labs,
 		devices,
+		removedDevices: [],
 		guardianConsents: [
 			{
 				userId: 'usr_liya',

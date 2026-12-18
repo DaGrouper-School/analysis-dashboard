@@ -1,5 +1,5 @@
 import type { RawPage, RawQuery, RawRow } from '#lib/domain/types.ts';
-import { newId, readDb, type MockDbState } from '#lib/data/mock-db.ts';
+import { everyDevice, newId, readDb, type MockDbState } from '#lib/data/mock-db.ts';
 import {
 	FIELD_SOURCE,
 	coarsen,
@@ -31,7 +31,11 @@ function classroomRows(state: MockDbState, classroomId: string): RawRow[] {
 	const labs = new Map(
 		state.labs.filter((l) => l.classroomId === classroomId).map((l) => [l.id, l])
 	);
-	const devices = new Map(state.devices.filter((d) => labs.has(d.labId)).map((d) => [d.id, d]));
+	const devices = new Map(
+		everyDevice(state)
+			.filter((d) => labs.has(d.labId))
+			.map((d) => [d.id, d])
+	);
 	// SAM knows a contributor by participant ID only (AP-39).
 	const participantOf = (userId: string | null) =>
 		userId ? (state.users.find((u) => u.id === userId)?.participantId ?? null) : null;
@@ -64,7 +68,7 @@ function classroomRows(state: MockDbState, classroomId: string): RawRow[] {
 function sourceName(state: MockDbState, sourceId: string) {
 	return sourceId === FIELD_SOURCE
 		? 'Field observation'
-		: (state.devices.find((d) => d.id === sourceId)?.name ?? sourceId);
+		: (everyDevice(state).find((d) => d.id === sourceId)?.name ?? sourceId);
 }
 
 function matching(state: MockDbState, query: RawQuery) {

@@ -1,7 +1,7 @@
 import { monthCompleteness } from '#lib/features/classroom/completeness.ts';
 import { coreReadings, reviewOf, stationCore } from '#lib/features/devices/core-readings.ts';
 import { chartOf } from '#lib/domain/charts.ts';
-import { readDb, type MockDbState, type StoredClassroom } from '#lib/data/mock-db.ts';
+import { everyDevice, readDb, type MockDbState, type StoredClassroom } from '#lib/data/mock-db.ts';
 import type {
 	InstitutionOverview,
 	KitItem,
@@ -45,7 +45,7 @@ const PUBLIC_DECIMALS = 2;
 function released(state: MockDbState, classroom: StoredClassroom, now: number, member = false) {
 	const labs = state.labs.filter((l) => l.classroomId === classroom.id);
 	const labIds = new Set(labs.map((l) => l.id));
-	const devices = state.devices.filter((d) => labIds.has(d.labId));
+	const devices = everyDevice(state).filter((d) => labIds.has(d.labId));
 	const all = [
 		...state.readings.flatMap((r) => {
 			const device = devices.find((d) => d.id === r.deviceId);
@@ -378,7 +378,7 @@ export function createMockPublic({
 					publicCutoff(classroom, now()),
 					state.coreParameters,
 					(id) =>
-						id === FIELD_SOURCE ? null : (state.devices.find((d) => d.id === id)?.name ?? null)
+						id === FIELD_SOURCE ? null : (everyDevice(state).find((d) => d.id === id)?.name ?? null)
 				),
 				completeness,
 				siteCodes: can.seeSiteCodes ? sites.map((s) => s.code) : [],
@@ -593,7 +593,11 @@ export function createMockPublic({
 
 			const through = publicCutoff(classroom, now());
 			const deviceIds = new Set(series.map((s) => s.source.id));
-			const typeIds = new Set(state.devices.filter((d) => deviceIds.has(d.id)).map((d) => d.type));
+			const typeIds = new Set(
+				everyDevice(state)
+					.filter((d) => deviceIds.has(d.id))
+					.map((d) => d.type)
+			);
 			const domain = domainOf(state, parameterId);
 			return {
 				content: structuredClone(state.siteContent),
