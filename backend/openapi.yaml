@@ -989,7 +989,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ConsentSheet"
+                $ref: "#/components/schemas/BackendConsentSheet"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1806,7 +1806,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PublicHome"
+                $ref: "#/components/schemas/BackendPublicHome"
   /public/content:
     get:
       tags:
@@ -1824,7 +1824,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SiteContent"
+                $ref: "#/components/schemas/BackendSiteContent"
   /public/classrooms/{classroomId}:
     get:
       tags:
@@ -1849,7 +1849,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PublicStation"
+                $ref: "#/components/schemas/BackendPublicStation"
         "404":
           $ref: "#/components/responses/NotFound"
   /public/classrooms/{classroomId}/parameters/{parameterId}:
@@ -1881,7 +1881,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PublicParameterPage"
+                $ref: "#/components/schemas/BackendPublicParameterPage"
         "404":
           $ref: "#/components/responses/NotFound"
   /public/classrooms/{classroomId}/profile:
@@ -1909,7 +1909,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PublicClassroomProfile"
+                $ref: "#/components/schemas/BackendPublicClassroomProfile"
         "404":
           $ref: "#/components/responses/NotFound"
   /public/contributors/{participantId}:
@@ -1967,7 +1967,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ConsentRequest"
+                $ref: "#/components/schemas/BackendConsentRequest"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -1975,8 +1975,13 @@ paths:
         - Guardian consent
       operationId: consent.decide
       summary: Decide
-      description: |-
+      description: >-
         Gives consent, or withdraws it.
+
+
+        A decision on a consent text that is no longer current is refused with
+        `consent_text_changed`.
+
 
         Access: public, no session needed.
       security: []
@@ -1991,16 +1996,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ConsentDecideBody"
+              $ref: "#/components/schemas/ConsentDecision"
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ConsentRequest"
+                $ref: "#/components/schemas/BackendConsentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /host/questions:
     get:
       tags:
@@ -2800,6 +2809,7 @@ components:
             - code_expired
             - conflict
             - forbidden
+            - consent_text_changed
         message:
           type: string
           description: Shown to the user as is.
@@ -2974,6 +2984,530 @@ components:
         - requestId
         - code
       additionalProperties: false
+    BackendConsentRequest:
+      type: object
+      properties:
+        contributorName:
+          type: string
+          description: The contributor's first name only.
+        guardianName:
+          type: string
+        classroomNames:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: "#/components/schemas/ConsentStatus"
+        decidedAt:
+          type:
+            - string
+            - "null"
+        coordinateDecimals:
+          type: number
+          description: Positions from the contributor's phone are rounded to this many decimal places.
+        version:
+          type: number
+          description: The consent text's version, which a decision names.
+        text:
+          $ref: "#/components/schemas/ConsentSheetContent"
+      required:
+        - classroomNames
+        - contributorName
+        - coordinateDecimals
+        - decidedAt
+        - guardianName
+        - status
+        - text
+        - version
+      additionalProperties: false
+      description: "A guardian's link as the backend sends it: with the consent text and its version."
+    BackendConsentSheet:
+      type: object
+      properties:
+        classroomName:
+          type: string
+        institutionName:
+          type: string
+        version:
+          type: number
+          description: The consent text's version, printed on the sheet and named when it is recorded.
+        content:
+          $ref: "#/components/schemas/ConsentSheetContent"
+        minors:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+              fullName:
+                type: string
+            required:
+              - userId
+              - fullName
+            additionalProperties: false
+          description: The classroom's minors, to print a sheet with a name already on it.
+      required:
+        - classroomName
+        - content
+        - institutionName
+        - minors
+        - version
+      additionalProperties: false
+      description: The printable sheet as the backend sends it, with the consent text's version printed on it.
+    BackendPublicClassroomProfile:
+      type: object
+      properties:
+        classroom:
+          $ref: "#/components/schemas/PublicClassroom"
+        profile:
+          type: object
+          properties:
+            areaCode:
+              type: string
+              description: Country or area code, e.g. `ET-AA`.
+            language:
+              type: string
+            description:
+              type: string
+              description: Who the learners are and which ecosystems they study.
+            ecosystems:
+              type: array
+              items:
+                type: string
+          required:
+            - areaCode
+            - language
+            - description
+            - ecosystems
+          additionalProperties: false
+        projects:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              sites:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    readings:
+                      type: array
+                      items:
+                        type: string
+                    code:
+                      type: string
+                    name:
+                      type: string
+                    ecosystem:
+                      type: string
+                    frequency:
+                      type: string
+                      description: How often, e.g. "Daily".
+                    readingsPerDay:
+                      type: number
+                      description: "The same as a rate the app can count: 24 is hourly, 1 daily, 1/7 weekly."
+                    yearsPlanned:
+                      type: number
+                  required:
+                    - code
+                    - ecosystem
+                    - frequency
+                    - name
+                    - readings
+                    - readingsPerDay
+                    - yearsPlanned
+              id:
+                type: string
+              title:
+                type: string
+              question:
+                type: string
+            required:
+              - id
+              - question
+              - sites
+              - title
+          description: Projects with each site's readings as registry labels.
+        kit:
+          type: array
+          items:
+            $ref: "#/components/schemas/KitItem"
+        custodianRole:
+          anyOf:
+            - $ref: "#/components/schemas/ClassroomRole"
+            - type: "null"
+          description: Members only; null for everyone else.
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClassroomSession"
+          description: Upcoming sessions, soonest first.
+        contributors:
+          type: array
+          items:
+            type: object
+            properties:
+              participantId:
+                type: number
+              name:
+                type:
+                  - string
+                  - "null"
+            required:
+              - participantId
+              - name
+            additionalProperties: false
+          description: Everyone who recorded released data, by participant ID (AP-39), each linking to their
+            contributor page. The name shows only for those with a public profile.
+        member:
+          type: boolean
+        canManage:
+          type: boolean
+          description: 'The viewer can manage the classroom: show "Manage classroom".'
+        institution:
+          anyOf:
+            - $ref: "#/components/schemas/InstitutionOverview"
+            - type: "null"
+        content:
+          $ref: "#/components/schemas/BackendSiteContent"
+      required:
+        - canManage
+        - classroom
+        - content
+        - contributors
+        - custodianRole
+        - institution
+        - kit
+        - member
+        - profile
+        - projects
+        - sessions
+      additionalProperties: false
+      description: A classroom profile as the backend sends it, with the site content it keeps.
+    BackendPublicHome:
+      type: object
+      properties:
+        classrooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicClassroom"
+        units:
+          type: object
+          properties:
+            rain:
+              type: string
+            temperature:
+              type: string
+          required:
+            - rain
+            - temperature
+          additionalProperties: false
+          description: Units of the core readings, from the registry.
+        content:
+          $ref: "#/components/schemas/BackendSiteContent"
+      required:
+        - classrooms
+        - content
+        - units
+      additionalProperties: false
+      description: The public home as the backend sends it, with the site content it keeps.
+    BackendPublicParameterPage:
+      type: object
+      properties:
+        classroom:
+          $ref: "#/components/schemas/PublicClassroom"
+        parameter:
+          $ref: "#/components/schemas/Parameter"
+        domain:
+          anyOf:
+            - type: object
+              properties:
+                id:
+                  $ref: "#/components/schemas/EnvironmentalDomain"
+                  description: Short code, upper case, e.g. `SOIL`. Never changes once created.
+                label:
+                  type: string
+                icon:
+                  type: string
+                  description: A registry icon name (see `#lib/icons.ts`), shown on tabs and cards.
+              required:
+                - id
+                - label
+                - icon
+              additionalProperties: false
+            - type: "null"
+        note:
+          type:
+            - string
+            - "null"
+          description: "\"What it means here\": the classroom's own note, or null to use the registry's."
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicParameterSeries"
+          description: One series per source, oldest first. For rain, every source of the day's rain shows
+            together, each with the registry value it reports (a gauge and a station differ).
+        rain:
+          anyOf:
+            - type: object
+              properties:
+                referenceSourceId:
+                  type:
+                    - string
+                    - "null"
+                tolerance:
+                  type: number
+              required:
+                - referenceSourceId
+                - tolerance
+              additionalProperties: false
+            - type: "null"
+          description: "Rain only: the manual gauge every other source is checked against, and how far apart
+            the protocol lets them be, in the parameter's unit. Null for other values."
+        releasedThrough:
+          type:
+            - string
+            - "null"
+          description: Values observed after this are still in review and not shown.
+        inReview:
+          type: boolean
+          description: Some readings of this value wait for review.
+        compare:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              placeName:
+                type:
+                  - string
+                  - "null"
+                description: Where its first lab is, rounded; null before it has a lab.
+              country:
+                type:
+                  - string
+                  - "null"
+            required:
+              - id
+              - name
+              - placeName
+              - country
+            additionalProperties: false
+          description: Other public classrooms with released values of this one, to compare with.
+        deviceTypes:
+          type: array
+          items:
+            type: string
+          description: Kinds of device behind the values, by registry label.
+        terms:
+          type: object
+          properties:
+            licence:
+              type: string
+              description: Licence name, e.g. "CC BY 4.0".
+            licenceUrl:
+              type:
+                - string
+                - "null"
+            attribution:
+              type: string
+              description: How to credit the data in a paper, poster or report.
+            restrictions:
+              type: array
+              items:
+                type: string
+              description: Limits on use or sharing; empty when there are none.
+          required:
+            - licence
+            - licenceUrl
+            - attribution
+            - restrictions
+          additionalProperties: false
+          description: The classroom's licence and attribution, written into every downloaded row.
+        member:
+          type: boolean
+        content:
+          $ref: "#/components/schemas/BackendSiteContent"
+      required:
+        - classroom
+        - compare
+        - content
+        - deviceTypes
+        - domain
+        - inReview
+        - member
+        - note
+        - parameter
+        - rain
+        - releasedThrough
+        - series
+        - terms
+      additionalProperties: false
+      description: A parameter page as the backend sends it, with the site content it keeps.
+    BackendPublicStation:
+      type: object
+      properties:
+        classroom:
+          $ref: "#/components/schemas/PublicClassroom"
+        units:
+          type: object
+          properties:
+            rain:
+              type: string
+            temperature:
+              type: string
+          required:
+            - rain
+            - temperature
+          additionalProperties: false
+          description: Units of the core readings, from the registry.
+        parameters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Parameter"
+          description: Registry entries for every parameter shown, by ID.
+        domains:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicDomainCard"
+        core:
+          $ref: "#/components/schemas/StationCore"
+          description: Review state, sources and today's range behind the core readings (AP-22).
+        completeness:
+          anyOf:
+            - type: object
+              properties:
+                month:
+                  type: string
+                domains:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/DomainCompleteness"
+              required:
+                - month
+                - domains
+              additionalProperties: false
+            - type: "null"
+          description: "\"How complete is this month?\": the month of the latest released reading, against the
+            classroom's protocol. Null with no released data or no protocol."
+        siteCodes:
+          type: array
+          items:
+            type: string
+          description: The classroom's site codes. Members only; empty for everyone else.
+        can:
+          $ref: "#/components/schemas/ClassroomPermissions"
+          description: What the viewer may do here. Members also get values still in review.
+        shared:
+          type: boolean
+          description: The classroom shows its data to the public. Off, visitors see its devices with no values.
+        places:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              placeName:
+                type:
+                  - string
+                  - "null"
+                description: Where its first lab is, rounded; null before it has a lab.
+              country:
+                type:
+                  - string
+                  - "null"
+              location:
+                anyOf:
+                  - $ref: "#/components/schemas/GeoPoint"
+                  - type: "null"
+              stageId:
+                type: string
+              regionId:
+                type:
+                  - string
+                  - "null"
+                description: Its region in `SiteContent.regions`; null until one is set.
+            required:
+              - id
+              - name
+              - placeName
+              - country
+              - location
+              - stageId
+              - regionId
+            additionalProperties: false
+          description: Every public classroom with a lab, for the location tabs and the globe (AP-43).
+        now:
+          type: array
+          items:
+            $ref: "#/components/schemas/NowTile"
+          description: "\"What's happening now?\" (AP-43): one tile per configured value."
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicDevice"
+          description: Every device registered to the classroom, for the device picker on "What's happening
+            now?" (AP-45). Each has its own tiles and cards from the values the viewer may see; a
+            device with none still lists its registry values, with no data.
+        institution:
+          anyOf:
+            - $ref: "#/components/schemas/InstitutionOverview"
+            - type: "null"
+        content:
+          $ref: "#/components/schemas/BackendSiteContent"
+      required:
+        - can
+        - classroom
+        - completeness
+        - content
+        - core
+        - devices
+        - domains
+        - institution
+        - now
+        - parameters
+        - places
+        - shared
+        - siteCodes
+        - units
+      additionalProperties: false
+      description: A station page as the backend sends it, with the site content it keeps.
+    BackendSiteContent:
+      type: object
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClassroomStage"
+        regions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+            required:
+              - id
+              - label
+            additionalProperties: false
+          description: The regions classrooms are grouped by in the directory (AP-28), in display order.
+      required:
+        - stages
+        - regions
+      additionalProperties: false
+      description: "The site content the backend keeps: its stages and regions. The site's words stay in
+        the front end, which adds them (`withSiteWords`)."
     BadgeKind:
       type: string
       enum:
@@ -3379,14 +3913,19 @@ components:
       description: "Something wrong with the device's clock, found when a batch is synced: the clock was
         more than a few minutes off the server's, or the observation is dated after the device sent
         it."
-    ConsentDecideBody:
+    ConsentDecision:
       type: object
       properties:
         give:
           type: boolean
+        version:
+          type: number
+          description: The consent text's version the page showed.
       required:
         - give
+        - version
       additionalProperties: false
+      description: A guardian's decision, naming the version of the consent text the link showed.
     ConsentMethod:
       type: string
       enum:
@@ -3394,70 +3933,6 @@ components:
         - paper
       description: "How a guardian's decision reached us: their link (AP-04), or a signed paper sheet that
         the classroom's head or a facilitator recorded (AP-38)."
-    ConsentRequest:
-      type: object
-      properties:
-        contributorName:
-          type: string
-          description: The contributor's first name only.
-        guardianName:
-          type: string
-        classroomNames:
-          type: array
-          items:
-            type: string
-        status:
-          $ref: "#/components/schemas/ConsentStatus"
-        decidedAt:
-          type:
-            - string
-            - "null"
-        coordinateDecimals:
-          type: number
-          description: Positions from the contributor's phone are rounded to this many decimal places.
-      required:
-        - contributorName
-        - guardianName
-        - classroomNames
-        - status
-        - decidedAt
-        - coordinateDecimals
-      additionalProperties: false
-      description: What the guardian sees when they open their link. No sign-in.
-    ConsentSheet:
-      type: object
-      properties:
-        classroomName:
-          type: string
-        institutionName:
-          type: string
-        version:
-          type: number
-          description: The consent text's version, printed on the sheet so the record names the words signed.
-            The backend sends it; the mock has no versions.
-        content:
-          $ref: "#/components/schemas/ConsentSheetContent"
-        minors:
-          type: array
-          items:
-            type: object
-            properties:
-              userId:
-                type: string
-              fullName:
-                type: string
-            required:
-              - userId
-              - fullName
-            additionalProperties: false
-          description: The classroom's minors, to print a sheet with a name already on it.
-      required:
-        - classroomName
-        - institutionName
-        - content
-        - minors
-      additionalProperties: false
-      description: A classroom's printable consent sheet, with its words filled in (AP-38).
     ConsentSheetContent:
       type: object
       properties:
@@ -5287,138 +5762,6 @@ components:
         - core
       additionalProperties: false
       description: "A classroom as the public sees it: no code, no members, positions rounded."
-    PublicClassroomProfile:
-      type: object
-      properties:
-        content:
-          $ref: "#/components/schemas/SiteContent"
-        classroom:
-          $ref: "#/components/schemas/PublicClassroom"
-        profile:
-          type: object
-          properties:
-            areaCode:
-              type: string
-              description: Country or area code, e.g. `ET-AA`.
-            language:
-              type: string
-            description:
-              type: string
-              description: Who the learners are and which ecosystems they study.
-            ecosystems:
-              type: array
-              items:
-                type: string
-          required:
-            - areaCode
-            - language
-            - description
-            - ecosystems
-          additionalProperties: false
-        projects:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            properties:
-              sites:
-                type: array
-                items:
-                  type: object
-                  additionalProperties: false
-                  properties:
-                    readings:
-                      type: array
-                      items:
-                        type: string
-                    code:
-                      type: string
-                    name:
-                      type: string
-                    ecosystem:
-                      type: string
-                    frequency:
-                      type: string
-                      description: How often, e.g. "Daily".
-                    readingsPerDay:
-                      type: number
-                      description: "The same as a rate the app can count: 24 is hourly, 1 daily, 1/7 weekly."
-                    yearsPlanned:
-                      type: number
-                  required:
-                    - code
-                    - ecosystem
-                    - frequency
-                    - name
-                    - readings
-                    - readingsPerDay
-                    - yearsPlanned
-              id:
-                type: string
-              title:
-                type: string
-              question:
-                type: string
-            required:
-              - id
-              - question
-              - sites
-              - title
-          description: Projects with each site's readings as registry labels.
-        kit:
-          type: array
-          items:
-            $ref: "#/components/schemas/KitItem"
-        custodianRole:
-          anyOf:
-            - $ref: "#/components/schemas/ClassroomRole"
-            - type: "null"
-          description: Members only; null for everyone else.
-        sessions:
-          type: array
-          items:
-            $ref: "#/components/schemas/ClassroomSession"
-          description: Upcoming sessions, soonest first.
-        contributors:
-          type: array
-          items:
-            type: object
-            properties:
-              participantId:
-                type: number
-              name:
-                type:
-                  - string
-                  - "null"
-            required:
-              - participantId
-              - name
-            additionalProperties: false
-          description: Everyone who recorded released data, by participant ID (AP-39), each linking to their
-            contributor page. The name shows only for those with a public profile.
-        member:
-          type: boolean
-        canManage:
-          type: boolean
-          description: 'The viewer can manage the classroom: show "Manage classroom".'
-        institution:
-          anyOf:
-            - $ref: "#/components/schemas/InstitutionOverview"
-            - type: "null"
-      required:
-        - content
-        - classroom
-        - profile
-        - projects
-        - kit
-        - custodianRole
-        - sessions
-        - contributors
-        - member
-        - canManage
-        - institution
-      additionalProperties: false
-      description: A classroom's public profile (AP-29).
     PublicContribution:
       type: object
       properties:
@@ -5584,168 +5927,6 @@ components:
         - values
       additionalProperties: false
       description: One domain's card on a station overview; `domain` null for values with no domain yet.
-    PublicHome:
-      type: object
-      properties:
-        content:
-          $ref: "#/components/schemas/SiteContent"
-        classrooms:
-          type: array
-          items:
-            $ref: "#/components/schemas/PublicClassroom"
-        units:
-          type: object
-          properties:
-            rain:
-              type: string
-            temperature:
-              type: string
-          required:
-            - rain
-            - temperature
-          additionalProperties: false
-          description: Units of the core readings, from the registry.
-      required:
-        - content
-        - classrooms
-        - units
-      additionalProperties: false
-    PublicParameterPage:
-      type: object
-      properties:
-        content:
-          $ref: "#/components/schemas/SiteContent"
-        classroom:
-          $ref: "#/components/schemas/PublicClassroom"
-        parameter:
-          $ref: "#/components/schemas/Parameter"
-        domain:
-          anyOf:
-            - type: object
-              properties:
-                id:
-                  $ref: "#/components/schemas/EnvironmentalDomain"
-                  description: Short code, upper case, e.g. `SOIL`. Never changes once created.
-                label:
-                  type: string
-                icon:
-                  type: string
-                  description: A registry icon name (see `#lib/icons.ts`), shown on tabs and cards.
-              required:
-                - id
-                - label
-                - icon
-              additionalProperties: false
-            - type: "null"
-        note:
-          type:
-            - string
-            - "null"
-          description: "\"What it means here\": the classroom's own note, or null to use the registry's."
-        series:
-          type: array
-          items:
-            $ref: "#/components/schemas/PublicParameterSeries"
-          description: One series per source, oldest first. For rain, every source of the day's rain shows
-            together, each with the registry value it reports (a gauge and a station differ).
-        rain:
-          anyOf:
-            - type: object
-              properties:
-                referenceSourceId:
-                  type:
-                    - string
-                    - "null"
-                tolerance:
-                  type: number
-              required:
-                - referenceSourceId
-                - tolerance
-              additionalProperties: false
-            - type: "null"
-          description: "Rain only: the manual gauge every other source is checked against, and how far apart
-            the protocol lets them be, in the parameter's unit. Null for other values."
-        releasedThrough:
-          type:
-            - string
-            - "null"
-          description: Values observed after this are still in review and not shown.
-        inReview:
-          type: boolean
-          description: Some readings of this value wait for review.
-        compare:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: string
-              name:
-                type: string
-              placeName:
-                type:
-                  - string
-                  - "null"
-                description: Where its first lab is, rounded; null before it has a lab.
-              country:
-                type:
-                  - string
-                  - "null"
-            required:
-              - id
-              - name
-              - placeName
-              - country
-            additionalProperties: false
-          description: Other public classrooms with released values of this one, to compare with.
-        deviceTypes:
-          type: array
-          items:
-            type: string
-          description: Kinds of device behind the values, by registry label.
-        terms:
-          type: object
-          properties:
-            licence:
-              type: string
-              description: Licence name, e.g. "CC BY 4.0".
-            licenceUrl:
-              type:
-                - string
-                - "null"
-            attribution:
-              type: string
-              description: How to credit the data in a paper, poster or report.
-            restrictions:
-              type: array
-              items:
-                type: string
-              description: Limits on use or sharing; empty when there are none.
-          required:
-            - licence
-            - licenceUrl
-            - attribution
-            - restrictions
-          additionalProperties: false
-          description: The classroom's licence and attribution, written into every downloaded row.
-        member:
-          type: boolean
-      required:
-        - content
-        - classroom
-        - parameter
-        - domain
-        - note
-        - series
-        - rain
-        - releasedThrough
-        - inReview
-        - compare
-        - deviceTypes
-        - terms
-        - member
-      additionalProperties: false
-      description: "One parameter of one classroom for visitors (AP-23): its meaning and released values."
     PublicParameterSeries:
       type: object
       properties:
@@ -5799,137 +5980,6 @@ components:
       additionalProperties: false
       description: "Where a public value came from: a device by its name, or the classroom's field
         observations."
-    PublicStation:
-      type: object
-      properties:
-        content:
-          $ref: "#/components/schemas/SiteContent"
-        classroom:
-          $ref: "#/components/schemas/PublicClassroom"
-        units:
-          type: object
-          properties:
-            rain:
-              type: string
-            temperature:
-              type: string
-          required:
-            - rain
-            - temperature
-          additionalProperties: false
-          description: Units of the core readings, from the registry.
-        parameters:
-          type: array
-          items:
-            $ref: "#/components/schemas/Parameter"
-          description: Registry entries for every parameter shown, by ID.
-        domains:
-          type: array
-          items:
-            $ref: "#/components/schemas/PublicDomainCard"
-        core:
-          $ref: "#/components/schemas/StationCore"
-          description: Review state, sources and today's range behind the core readings (AP-22).
-        completeness:
-          anyOf:
-            - type: object
-              properties:
-                month:
-                  type: string
-                domains:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/DomainCompleteness"
-              required:
-                - month
-                - domains
-              additionalProperties: false
-            - type: "null"
-          description: "\"How complete is this month?\": the month of the latest released reading, against the
-            classroom's protocol. Null with no released data or no protocol."
-        siteCodes:
-          type: array
-          items:
-            type: string
-          description: The classroom's site codes. Members only; empty for everyone else.
-        can:
-          $ref: "#/components/schemas/ClassroomPermissions"
-          description: What the viewer may do here. Members also get values still in review.
-        shared:
-          type: boolean
-          description: The classroom shows its data to the public. Off, visitors see its devices with no values.
-        places:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: string
-              name:
-                type: string
-              placeName:
-                type:
-                  - string
-                  - "null"
-                description: Where its first lab is, rounded; null before it has a lab.
-              country:
-                type:
-                  - string
-                  - "null"
-              location:
-                anyOf:
-                  - $ref: "#/components/schemas/GeoPoint"
-                  - type: "null"
-              stageId:
-                type: string
-              regionId:
-                type:
-                  - string
-                  - "null"
-                description: Its region in `SiteContent.regions`; null until one is set.
-            required:
-              - id
-              - name
-              - placeName
-              - country
-              - location
-              - stageId
-              - regionId
-            additionalProperties: false
-          description: Every public classroom with a lab, for the location tabs and the globe (AP-43).
-        now:
-          type: array
-          items:
-            $ref: "#/components/schemas/NowTile"
-          description: "\"What's happening now?\" (AP-43): one tile per configured value."
-        devices:
-          type: array
-          items:
-            $ref: "#/components/schemas/PublicDevice"
-          description: Every device registered to the classroom, for the device picker on "What's happening
-            now?" (AP-45). Each has its own tiles and cards from the values the viewer may see; a
-            device with none still lists its registry values, with no data.
-        institution:
-          anyOf:
-            - $ref: "#/components/schemas/InstitutionOverview"
-            - type: "null"
-      required:
-        - content
-        - classroom
-        - units
-        - parameters
-        - domains
-        - core
-        - completeness
-        - siteCodes
-        - can
-        - shared
-        - places
-        - now
-        - devices
-        - institution
-      additionalProperties: false
-      description: "A classroom's station overview for visitors (AP-21): released data only."
     PublicValue:
       type: object
       properties:

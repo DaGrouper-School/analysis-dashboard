@@ -1,4 +1,4 @@
-import type { SiteContent } from '#lib/domain/types.ts';
+import type { BackendSiteContent, SiteContent } from '#lib/domain/types.ts';
 
 /** The site content the front end keeps: everything but what the backend configures. */
 export type SiteWords = Omit<SiteContent, 'stages' | 'regions' | 'sampleData'>;
@@ -100,7 +100,7 @@ export const SITE_WORDS: SiteWords = {
 };
 
 /** The backend's part of the site content: its stages and regions. */
-export type BackendContent = Pick<SiteContent, 'stages' | 'regions'>;
+export type BackendContent = BackendSiteContent;
 
 /** The whole site content: these words with the stages and regions the backend sends. */
 export function withSiteWords(content: BackendContent, sampleData = false): SiteContent {

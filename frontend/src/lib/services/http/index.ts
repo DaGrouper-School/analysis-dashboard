@@ -5,7 +5,7 @@ import type {
 	HostApplicationInput,
 	HostApplicationReceipt,
 	HostQuestion,
-	ConsentRequest,
+	BackendConsentRequest,
 	ConsentSheet,
 	GuardianConsent,
 	MemberConsent,
@@ -193,7 +193,7 @@ export function createHttpServices(baseUrl: string): Services {
 		// longer current is refused with `consent_text_changed`.
 		consent: {
 			get: async (token) => {
-				const got = await request<ConsentRequest & { version: number }>(
+				const got = await request<BackendConsentRequest>(
 					'GET',
 					`/consent/${encodeURIComponent(token)}`
 				);
@@ -205,7 +205,7 @@ export function createHttpServices(baseUrl: string): Services {
 					consentVersions.get(token) ??
 					(await request<{ version: number }>('GET', `/consent/${encodeURIComponent(token)}`))
 						?.version;
-				const got = await request<ConsentRequest & { version: number }>(
+				const got = await request<BackendConsentRequest>(
 					'POST',
 					`/consent/${encodeURIComponent(token)}`,
 					{ give, version }

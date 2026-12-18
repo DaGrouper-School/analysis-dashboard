@@ -381,6 +381,7 @@ export interface Services {
 	registry: RegistryService;
 }
 
+/** What went wrong. `consent_text_changed`: a guardian decided on a consent text that is no longer the current one. */
 export type ServiceErrorCode =
 	| 'unauthenticated'
 	| 'invalid_input'
@@ -390,6 +391,7 @@ export type ServiceErrorCode =
 	| 'code_expired'
 	| 'conflict'
 	| 'forbidden'
+	| 'consent_text_changed'
 	| 'network';
 
 export class ServiceError extends Error {
