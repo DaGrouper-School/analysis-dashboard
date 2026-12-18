@@ -73,7 +73,9 @@ func TestRawTable(t *testing.T) {
 	call(head, "POST", "/labs/"+garden.ID.String()+"/devices", map[string]any{"name": "Pilot station", "type": "sen0658", "identifier": "pilot-01"}, &station)
 	deliver(t, e, "")
 
-	base := time.Now().Add(-72 * time.Hour).UTC().Truncate(time.Hour)
+	// 06:00 UTC three days ago: the sighting 12 hours later stays on the same day, whatever the
+	// time the test runs.
+	base := time.Now().Add(-72 * time.Hour).UTC().Truncate(24 * time.Hour).Add(6 * time.Hour)
 	var readings []map[string]any
 	for i := range 3 {
 		readings = append(readings, map[string]any{"observedAt": base.Add(time.Duration(i) * 24 * time.Hour).Format(time.RFC3339),
