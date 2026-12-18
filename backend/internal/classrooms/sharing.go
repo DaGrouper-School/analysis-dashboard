@@ -271,7 +271,7 @@ func (m *Module) applyPolicy(ctx context.Context, a samaccess.Attempt) error {
 
 // applyRelease publishes the classroom's records observed through the
 // release's cutoff, as the person releasing, once SAM holds the space and
-// their membership. Its idempotency key names the release, so a retried
+// their membership. Its idempotency keys name the release, so a retried
 // attempt publishes once.
 func (m *Module) applyRelease(ctx context.Context, a samaccess.Attempt) error {
 	var want release
@@ -288,12 +288,79 @@ func (m *Module) applyRelease(ctx context.Context, a samaccess.Attempt) error {
 	if ok, err := m.actorReady(ctx, c.ID, a); err != nil || !ok {
 		return errors.Join(samaccess.ErrNotYet, err)
 	}
-	out, err := a.SAM.Publish(a.WithKey(ctx, "publish:"+want.Through.Format(time.RFC3339Nano)),
-		client.PublishRequest{SpaceID: *c.SpaceID, ObservedUntil: want.Through})
+	published, err := publishThrough(ctx, a, *c.SpaceID, want.Through)
 	if err == nil {
-		slog.InfoContext(ctx, "released a classroom's data", "classroom", c.ID, "through", want.Through, "published", out.Published)
+		slog.InfoContext(ctx, "released a classroom's data", "classroom", c.ID, "through", want.Through, "published", published)
 	}
 	return err
+}
+
+// minReleaseRange is the shortest range a release is split into. SAM marks
+// up to 20,000 older values in 1,000 space-hours at once, which a minute of
+// one classroom's readings never reaches.
+const minReleaseRange = time.Minute
+
+// publishThrough publishes everything in space observed through through,
+// in one publish when SAM takes it. SAM refuses a publish that reaches too
+// many values older than its compression window (publish_too_large); the
+// release is then published in ranges, from the oldest record still
+// unpublished, halving each range SAM refuses until SAM takes it. Each
+// range has an idempotency key of its own, so a retried release sends each
+// once, and ranges already published publish nothing again.
+func publishThrough(ctx context.Context, a samaccess.Attempt, space uuid.UUID, through time.Time) (int64, error) {
+	key := "publish:" + through.Format(time.RFC3339Nano)
+	out, err := a.SAM.Publish(a.WithKey(ctx, key), client.PublishRequest{SpaceID: space, ObservedUntil: through})
+	if !tooLarge(err) {
+		return out.Published, err
+	}
+	oldest, err := a.SAM.Observations(ctx, client.ObservationQuery{SpaceID: space, Publication: "unpublished", To: &through,
+		Sort: "observed_at", Order: "asc"}, client.PageQuery{Limit: 1})
+	if err != nil {
+		return 0, err
+	}
+	if len(oldest.Items) == 0 {
+		return 0, nil
+	}
+	return publishRange(ctx, a, space, key, oldest.Items[0].ObservedAt, through)
+}
+
+// publishRange publishes what space holds observed from from through until,
+// in halves while SAM refuses the range as too large.
+func publishRange(ctx context.Context, a samaccess.Attempt, space uuid.UUID, key string, from, until time.Time) (int64, error) {
+	out, err := a.SAM.Publish(a.WithKey(ctx, key+":"+from.Format(time.RFC3339Nano)+"/"+until.Format(time.RFC3339Nano)),
+		client.PublishRequest{SpaceID: space, ObservedFrom: &from, ObservedUntil: until})
+	if !tooLarge(err) {
+		return out.Published, err
+	}
+	mid, ok := splitRange(from, until)
+	if !ok {
+		return 0, err
+	}
+	first, err := publishRange(ctx, a, space, key, from, mid)
+	if err != nil {
+		return first, err
+	}
+	second, err := publishRange(ctx, a, space, key, mid, until)
+	return first + second, err
+}
+
+// splitRange is the time that halves from to until, to the second, or false
+// when the range is shorter than twice minReleaseRange. Both halves hold
+// the middle, since a publish takes the records at both its ends: a record
+// at the middle is published by the first and found published by the
+// second.
+func splitRange(from, until time.Time) (time.Time, bool) {
+	if until.Sub(from) < 2*minReleaseRange {
+		return time.Time{}, false
+	}
+	return from.Add(until.Sub(from) / 2).Truncate(time.Second), true
+}
+
+// tooLarge reports whether SAM refused a publish as reaching too many
+// older values at once.
+func tooLarge(err error) bool {
+	var e *client.Error
+	return errors.As(err, &e) && e.Code == "publish_too_large"
 }
 
 // Checks are the reconciler's checks of classrooms: the public grants.

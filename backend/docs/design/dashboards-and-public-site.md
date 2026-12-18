@@ -116,6 +116,7 @@ A classroom's sharing settings:
 
 - `releaseData(through)` stores the cutoff in `released_through` and queues a publish (kind `release`) through the outbox, once SAM holds the person's membership. SAM checks the person's `dataset:publish` and records them as publisher. A `through` later than now is taken as now, and the cutoff never moves back: a release at or before it changes and queues nothing.
 - Its idempotency key names the release, so a retry after a lost answer gets the first answer back and nothing is published twice.
+- **A large release goes in ranges.** SAM marks at most 20,000 values older than its compression window, in 1,000 space-hours, in one publish, and refuses one past that with `publish_too_large`. A classroom's first release, or one after weeks without, can reach it. The release then finds the oldest record still unpublished through the cutoff and publishes from it to the cutoff with `observed_from`, halving each range SAM refuses, down to a minute, oldest half first. Each range's idempotency key names the release and the range, so a retry sends each range once, and a range already published publishes nothing again.
 - Platform admins do not release.
 - `releaseReview` counts what waits: SAM's summary of unpublished values observed after the cutoff, as the viewer may read them, by source. Values are counted, not readings, so a weather station reading counts once per value.
 - A reading that arrives after a release with an older date stays unpublished until the next release.
@@ -189,7 +190,7 @@ A classroom's sharing settings:
 - **Unit, `views`:** rain totals, spread, completeness, trends, the last 24 hours, device summaries, with the front end's rounding.
 - **Unit, `labs`:** alert layering and the copy on first change, CSV shaping.
 - **Unit, `publicsite`:** the cutoff, projects, sessions, the seven-day strip, latest values.
-- **Integration:** visitors see released data only; turning "show public" off hides it; a retried release publishes once; a contributor without a public profile answers 404; the CSV downloads with terms on every row; sorting by parameter, source or site pages correctly.
+- **Integration:** visitors see released data only; turning "show public" off hides it; a retried release publishes once; a release past SAM's publish limits is published in ranges; a contributor without a public profile answers 404; the CSV downloads with terms on every row; sorting by parameter, source or site pages correctly.
 - **End to end:** the front end's HTTP client runs through release, the visitor pages and the CSV export on the seeded demo history.
 
 ## Open questions

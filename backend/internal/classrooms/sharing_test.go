@@ -123,3 +123,42 @@ func TestRelease(t *testing.T) {
 		t.Errorf("publishes queued: %d, cutoff %v, %v", n, stored.ReleasedThrough, err)
 	}
 }
+
+// TestSplitRange: a range halves to the second, both halves hold the
+// middle, and ranges under two minutes are not split; halving a year ends
+// in ranges of under two minutes.
+func TestSplitRange(t *testing.T) {
+	t.Parallel()
+	from := time.Date(2026, 3, 1, 8, 0, 0, 250_000_000, time.UTC)
+	cases := []struct {
+		until time.Time
+		mid   time.Time
+		ok    bool
+	}{
+		{from.Add(2 * time.Hour), time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC), true},
+		{from.Add(2*time.Minute + time.Second), time.Date(2026, 3, 1, 8, 1, 0, 0, time.UTC), true},
+		{from.Add(2 * time.Minute), time.Date(2026, 3, 1, 8, 1, 0, 0, time.UTC), true},
+		{from.Add(2*time.Minute - time.Nanosecond), time.Time{}, false},
+		{from, time.Time{}, false},
+	}
+	for _, c := range cases {
+		mid, ok := splitRange(from, c.until)
+		if ok != c.ok || !mid.Equal(c.mid) {
+			t.Errorf("splitRange(%v, %v) = %v %v, want %v %v", from, c.until, mid, ok, c.mid, c.ok)
+		}
+		if ok && (!mid.After(from) || !mid.Before(c.until)) {
+			t.Errorf("the middle %v is not inside %v to %v", mid, from, c.until)
+		}
+	}
+	depth, until := 0, from.AddDate(1, 0, 0)
+	for {
+		mid, ok := splitRange(from, until)
+		if !ok {
+			break
+		}
+		until, depth = mid, depth+1
+	}
+	if until.Sub(from) >= 2*minReleaseRange || depth > 20 {
+		t.Errorf("halving a year: %d halvings, down to %v", depth, until.Sub(from))
+	}
+}
