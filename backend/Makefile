@@ -24,7 +24,7 @@ export DGS_SAM_URL DGS_SAM_TENANT_FILE DGS_SAM_ISSUER
 # Building SAM's image reads its private module.
 COMPOSE_BUILD = SAM_READ_TOKEN="$${SAM_READ_TOKEN:-$$(gh auth token)}" docker compose
 
-.PHONY: help build run migrate test test-short test-media lint tidy-check vulncheck db-up up down
+.PHONY: help build run migrate test test-short test-media lint tidy-check vulncheck db-up up down postman
 
 help: ## list the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -82,3 +82,10 @@ up: ## build and start the service, its database and SAM with docker compose
 down: ## stop the stack and discard its data, SAM's included
 	docker compose --profile test down --volumes --remove-orphans
 	rm -f .dev/tenant.json
+
+# The Postman collection walks every operation of the contract against the
+# stack `make up` seeds. Its builder and newman come from the repository's
+# npm workspaces (`npm ci` at the root).
+postman: ## build the Postman collection and run it against the stack make up started
+	node postman/build.mjs
+	npx newman run postman/dgs.postman_collection.json

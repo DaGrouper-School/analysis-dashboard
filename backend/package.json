@@ -2,6 +2,12 @@
 	"name": "@dagrouper/backend",
 	"private": true,
 	"version": "0.0.1",
-	"description": "DaGrouper School backend: a Go service (see README.md). This package holds its generated API contract.",
-	"scripts": {}
+	"description": "DaGrouper School backend: a Go service (see README.md). This package holds its generated API contract and the Postman collection's builder.",
+	"scripts": {
+		"test": "node --test \"postman/*.test.mjs\""
+	},
+	"devDependencies": {
+		"newman": "^6.2.3",
+		"yaml": "^2.9.1"
+	}
 }
