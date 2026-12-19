@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AppVersion from '#lib/components/AppVersion.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Collapse from '#lib/components/Collapse.svelte';
 	import { resolve } from '$app/paths';
@@ -113,9 +114,7 @@
 			<div class="max-w-md space-y-1">
 				<p class="text-ink">{content.programme}</p>
 			</div>
-			<p class="text-xs text-muted sm:order-last">
-				Version {__APP_VERSION__}{isMockDataSource ? ' · mock data' : ''}
-			</p>
+			<AppVersion class="sm:order-last" />
 			<nav aria-label="Policies" class="flex flex-wrap gap-x-5 gap-y-2">
 				{#each content.policies as policy (policy.id)}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
