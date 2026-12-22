@@ -3389,6 +3389,10 @@ components:
           type: string
         institutionName:
           type: string
+        version:
+          type: number
+          description: The consent text's version, printed on the sheet so the record names the words signed.
+            The backend sends it; the mock has no versions.
         content:
           $ref: "#/components/schemas/ConsentSheetContent"
         minors:
@@ -4986,6 +4990,9 @@ components:
         signedOn:
           type: string
           description: The day on the sheet, YYYY-MM-DD. Not in the future.
+        version:
+          type: number
+          description: The consent text's version printed on the sheet; the current one when left out.
       required:
         - give
         - guardianName

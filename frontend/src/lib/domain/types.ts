@@ -217,6 +217,8 @@ export interface PaperConsentInput {
 	guardianName: string;
 	/** The day on the sheet, YYYY-MM-DD. Not in the future. */
 	signedOn: string;
+	/** The consent text's version printed on the sheet; the current one when left out. */
+	version?: number;
 }
 
 /** The printable consent sheet's words (AP-38), edited as content rather than code. */

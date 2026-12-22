@@ -4,7 +4,7 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import { CONSENT_LABELS, localDay, validatePaperConsent } from '#lib/domain/consent.ts';
 	import type { ClassroomDetail, MemberConsent } from '#lib/domain/types.ts';
-	import { errorMessage, services, ServiceError } from '#lib/services/index.ts';
+	import { errorMessage, isMockDataSource, services, ServiceError } from '#lib/services/index.ts';
 
 	/**
 	 * Minors' guardian consent (AP-38): where each one stands, the printable sheet, and recording
@@ -30,6 +30,8 @@
 	let recordGive = $state(true);
 	let recordGuardian = $state('');
 	let recordDay = $state('');
+	/** Left for the recorder to copy: the sheet may carry an older text than the current one. */
+	let recordVersion = $state<number | null>(null);
 	let recordErrors = $state<Record<string, string>>({});
 	let recordError = $state('');
 	let recording = $state(false);
@@ -39,6 +41,7 @@
 		recordGive = give;
 		recordGuardian = member.guardianName ?? '';
 		recordDay = localDay();
+		recordVersion = null;
 		recordErrors = {};
 		recordError = '';
 		recordOpen = true;
@@ -47,8 +50,13 @@
 	async function saveRecord(event: SubmitEvent) {
 		event.preventDefault();
 		if (!recordFor) return;
-		const input = { give: recordGive, guardianName: recordGuardian, signedOn: recordDay };
-		recordErrors = validatePaperConsent(input, localDay());
+		const input = {
+			give: recordGive,
+			guardianName: recordGuardian,
+			signedOn: recordDay,
+			version: recordVersion ?? undefined
+		};
+		recordErrors = validatePaperConsent(input, localDay(), { versioned: !isMockDataSource });
 		recordError = '';
 		if (Object.keys(recordErrors).length) return;
 		recording = true;
@@ -180,6 +188,24 @@
 				/>
 				{#if recordErrors.signedOn}<p class="field-error">{recordErrors.signedOn}</p>{/if}
 			</div>
+			{#if !isMockDataSource}
+				<div>
+					<label class="label" for="record-version">Consent text version on the sheet</label>
+					<input
+						id="record-version"
+						type="number"
+						min="1"
+						step="1"
+						aria-describedby="record-version-hint"
+						class={['input', recordErrors.version && 'input-error']}
+						bind:value={recordVersion}
+					/>
+					<p id="record-version-hint" class="mt-1 text-xs text-muted">
+						Printed at the bottom of the sheet, as “Consent text version”.
+					</p>
+					{#if recordErrors.version}<p class="field-error">{recordErrors.version}</p>{/if}
+				</div>
+			{/if}
 			{#if recordError && !Object.keys(recordErrors).length}
 				<p class="field-error" role="alert">{recordError}</p>
 			{/if}
