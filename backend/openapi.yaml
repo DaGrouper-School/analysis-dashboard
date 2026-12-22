@@ -3005,11 +3005,13 @@ components:
         coordinateDecimals:
           type: number
           description: Positions from the contributor's phone are rounded to this many decimal places.
+        text:
+          $ref: "#/components/schemas/ConsentSheetContent"
+          description: The consent text the guardian decides on, filled in. The backend sends it; the mock has
+            none.
         version:
           type: number
           description: The consent text's version, which a decision names.
-        text:
-          $ref: "#/components/schemas/ConsentSheetContent"
       required:
         - classroomNames
         - contributorName

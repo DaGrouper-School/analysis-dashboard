@@ -96,6 +96,8 @@ export interface ConsentRequest {
 	decidedAt: string | null;
 	/** Positions from the contributor's phone are rounded to this many decimal places. */
 	coordinateDecimals: number;
+	/** The consent text the guardian decides on, filled in. The backend sends it; the mock has none. */
+	text?: ConsentSheetContent;
 }
 
 /** A Google account the demo sign-in offers (mock data source only), with what kind it is. */
