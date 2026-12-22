@@ -253,13 +253,14 @@ export interface ClassroomService {
 	consentSheet(classroomId: string): Promise<ConsentSheet>;
 	/** Public: what an invite link points to. */
 	getInvitation(token: string): Promise<InvitationPreview>;
-	/** Pending invitations sent to the signed-in user's email, newest first. */
+	/** Pending invitations sent to the signed-in user's verified email, newest first. */
 	listMyInvitations(): Promise<InvitationPreview[]>;
 	/** Joins the signed-in user to the classroom. Their email must match the invitation. */
 	acceptInvitation(token: string): Promise<ClassroomSummary>;
 	/**
 	 * Joins the signed-in user by one of their own pending invitations, which needs no link: their
-	 * sign-in stands for it. Another person's invitation is not found.
+	 * sign-in stands for it, so their email must be verified. Another person's invitation is not
+	 * found.
 	 */
 	acceptMyInvitation(invitationId: string): Promise<ClassroomSummary>;
 }

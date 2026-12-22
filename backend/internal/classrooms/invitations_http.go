@@ -202,11 +202,21 @@ func (m *Module) getInvitation(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// verifiedEmail is u's email when it is verified, nil otherwise. Anyone may
+// write any address in their profile, so only a verified one stands for the
+// link an invitation was sent with.
+func verifiedEmail(u accounts.User) *string {
+	if !u.EmailVerified {
+		return nil
+	}
+	return u.Email
+}
+
 func (m *Module) listMyInvitations(w http.ResponseWriter, r *http.Request) error {
 	u, _ := accounts.CurrentUser(r.Context())
 	out := []Preview{}
-	if u.Email != nil {
-		list, err := PendingFor(r.Context(), m.db, m.now(), *u.Email)
+	if email := verifiedEmail(u); email != nil {
+		list, err := PendingFor(r.Context(), m.db, m.now(), *email)
 		if err != nil {
 			return err
 		}
@@ -234,15 +244,15 @@ func (m *Module) acceptInvitation(w http.ResponseWriter, r *http.Request) error 
 }
 
 // acceptMyInvitation accepts an invitation sent to the signed-in user's
-// email, by its ID: who they are stands for the link. Another person's
-// invitation is not found, the same as one that does not exist.
+// verified email, by its ID: who they are stands for the link. Another
+// person's invitation is not found, the same as one that does not exist.
 func (m *Module) acceptMyInvitation(w http.ResponseWriter, r *http.Request) error {
 	u, _ := accounts.CurrentUser(r.Context())
 	id, err := uuid.Parse(r.PathValue("invitationId"))
 	if err != nil {
 		return httpx.NotFound(msgInvalidInvitation)
 	}
-	c, err := Accept(r.Context(), m.db, m.now(), ByIDIn(id), u.ID, u.Email)
+	c, err := Accept(r.Context(), m.db, m.now(), ByIDIn(id), u.ID, verifiedEmail(u))
 	if errors.Is(err, ErrNotInvitee) {
 		err = ErrNoInvitation
 	}
