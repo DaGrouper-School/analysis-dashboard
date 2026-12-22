@@ -288,9 +288,12 @@ func (m *Module) applyRelease(ctx context.Context, a samaccess.Attempt) error {
 	if ok, err := m.actorReady(ctx, c.ID, a); err != nil || !ok {
 		return errors.Join(samaccess.ErrNotYet, err)
 	}
-	published, err := publishThrough(ctx, a, *c.SpaceID, want.Through)
-	if err == nil {
+	published, err := publishNext(ctx, a, *c.SpaceID, want.Through)
+	switch {
+	case err == nil:
 		slog.InfoContext(ctx, "released a classroom's data", "classroom", c.ID, "through", want.Through, "published", published)
+	case errors.Is(err, samaccess.ErrMore):
+		slog.InfoContext(ctx, "released a part of a classroom's data", "classroom", c.ID, "through", want.Through, "published", published)
 	}
 	return err
 }
@@ -300,14 +303,15 @@ func (m *Module) applyRelease(ctx context.Context, a samaccess.Attempt) error {
 // one classroom's readings never reaches.
 const minReleaseRange = time.Minute
 
-// publishThrough publishes everything in space observed through through,
-// in one publish when SAM takes it. SAM refuses a publish that reaches too
-// many values older than its compression window (publish_too_large); the
-// release is then published in ranges, from the oldest record still
-// unpublished, halving each range SAM refuses until SAM takes it. Each
-// range has an idempotency key of its own, so a retried release sends each
-// once, and ranges already published publish nothing again.
-func publishThrough(ctx context.Context, a samaccess.Attempt, space uuid.UUID, through time.Time) (int64, error) {
+// publishNext publishes what space holds observed through through, in one
+// publish when SAM takes it. SAM refuses a publish that reaches too many
+// values older than its compression window (publish_too_large); then only
+// the oldest range SAM takes is published, from the oldest record still
+// unpublished and halved until SAM takes it, and samaccess.ErrMore leaves
+// the rest to the next attempts, so other changes reach SAM in between.
+// Each range has an idempotency key of its own, so a retried attempt sends
+// each once, and what is already published publishes nothing again.
+func publishNext(ctx context.Context, a samaccess.Attempt, space uuid.UUID, through time.Time) (int64, error) {
 	key := "publish:" + through.Format(time.RFC3339Nano)
 	out, err := a.SAM.Publish(a.WithKey(ctx, key), client.PublishRequest{SpaceID: space, ObservedUntil: through})
 	if !tooLarge(err) {
@@ -321,27 +325,27 @@ func publishThrough(ctx context.Context, a samaccess.Attempt, space uuid.UUID, t
 	if len(oldest.Items) == 0 {
 		return 0, nil
 	}
-	return publishRange(ctx, a, space, key, oldest.Items[0].ObservedAt, through)
-}
-
-// publishRange publishes what space holds observed from from through until,
-// in halves while SAM refuses the range as too large.
-func publishRange(ctx context.Context, a samaccess.Attempt, space uuid.UUID, key string, from, until time.Time) (int64, error) {
-	out, err := a.SAM.Publish(a.WithKey(ctx, key+":"+from.Format(time.RFC3339Nano)+"/"+until.Format(time.RFC3339Nano)),
-		client.PublishRequest{SpaceID: space, ObservedFrom: &from, ObservedUntil: until})
-	if !tooLarge(err) {
-		return out.Published, err
+	from, until := oldest.Items[0].ObservedAt, through
+	for {
+		out, err := a.SAM.Publish(a.WithKey(ctx, key+":"+from.Format(time.RFC3339Nano)+"/"+until.Format(time.RFC3339Nano)),
+			client.PublishRequest{SpaceID: space, ObservedFrom: &from, ObservedUntil: until})
+		switch {
+		case tooLarge(err):
+			mid, ok := splitRange(from, until)
+			if !ok {
+				return 0, err
+			}
+			until = mid
+		case err != nil || until.Equal(through):
+			return out.Published, err
+		case out.Published > 0:
+			return out.Published, samaccess.ErrMore
+		default:
+			// Nothing here is this person's to publish: on to the rest,
+			// since another attempt would only find the same range.
+			from, until = until, through
+		}
 	}
-	mid, ok := splitRange(from, until)
-	if !ok {
-		return 0, err
-	}
-	first, err := publishRange(ctx, a, space, key, from, mid)
-	if err != nil {
-		return first, err
-	}
-	second, err := publishRange(ctx, a, space, key, mid, until)
-	return first + second, err
 }
 
 // splitRange is the time that halves from to until, to the second, or false
