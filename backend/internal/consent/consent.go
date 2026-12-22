@@ -163,7 +163,8 @@ func Decimals(ctx context.Context, q db.Querier) (int, error) {
 // the consent text's version they were shown, which must be current,
 // promising decimals, and sets the minor's consent, which reaches SAM
 // through the outbox. A decision the minor's consent already has records
-// nothing.
+// nothing, unless a sheet recorded since the guardian's last decision says
+// otherwise in its classroom: the guardian's decision then holds there too.
 func Decide(ctx context.Context, q db.Querier, now time.Time, token string, give bool, shown, current, decimals int) (Link, error) {
 	var l Link
 	err := pgx.BeginFunc(ctx, q, func(tx pgx.Tx) error {
@@ -184,7 +185,9 @@ func Decide(ctx context.Context, q db.Querier, now time.Time, token string, give
 			decision = accounts.ConsentGiven
 		}
 		if u.Consent != nil && *u.Consent == decision {
-			return nil
+			if sheet, err := overruledAt(ctx, tx, l.UserID, decision); err != nil || sheet == nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO consent_records (id, user_id, method, link_id, decision, guardian_name, text_version, coordinate_decimals, decided_at)
 			VALUES ($1, $2, 'link', $3, $4, $5, $6, $7, $8)`, uuid.New(), l.UserID, l.ID, decision, l.GuardianName, shown, decimals, now); err != nil {

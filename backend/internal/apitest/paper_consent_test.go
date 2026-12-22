@@ -22,7 +22,7 @@ import (
 // signed one, naming who checked it; it counts in that classroom only, in
 // this service and in SAM, where it is held as the facilitator, scoped to
 // the classroom; a guardian's later decision by link holds there over the
-// sheet; a sheet dated in the future or naming an unpublished version is
+// sheet, a second withdrawal included; a sheet dated in the future or naming an unpublished version is
 // refused; anyone else is refused.
 func TestPaperConsent(t *testing.T) {
 	t.Parallel()
@@ -198,5 +198,46 @@ func TestPaperConsent(t *testing.T) {
 	}
 	if call(facilitator, "GET", "/classrooms/"+first.id+"/consent", nil, &list); len(list) != 1 || list[0].Status != "withdrawn" || *list[0].Method != "link" {
 		t.Errorf("the list after the guardian withdrew: %+v", list)
+	}
+
+	// A sheet recorded after that gives consent in its classroom again; the
+	// guardian sees it given, and withdrawing by the same link ends it.
+	if status, no := call(facilitator, "PUT", path, map[string]any{"give": true, "guardianName": "Almaz Tadesse", "signedOn": today}, nil); status != 200 {
+		t.Fatalf("a sheet after the link: %d %+v", status, no)
+	}
+	deliver(t, e, "consent:")
+	if status, no := sighting(first); status != 200 {
+		t.Errorf("the minor after the second sheet: %d %+v", status, no)
+	}
+	var page struct {
+		Status    accounts.Consent `json:"status"`
+		DecidedAt *time.Time       `json:"decidedAt"`
+		Version   int              `json:"version"`
+	}
+	if call(nil, "GET", "/consent/"+token, nil, &page); page.Status != "given" || page.DecidedAt == nil {
+		t.Errorf("the guardian's page after the second sheet: %+v", page)
+	}
+	records := func() (n int) {
+		t.Helper()
+		if err := e.Pool.QueryRow(ctx, `SELECT count(*) FROM consent_records`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := records()
+	for range 2 { // the second changes nothing and records nothing
+		if status, no := call(nil, "POST", "/consent/"+token, map[string]any{"give": false, "version": page.Version}, &page); status != 200 || page.Status != "withdrawn" {
+			t.Fatalf("withdrawing by link again: %d %+v %+v", status, page, no)
+		}
+	}
+	if n := records() - before; n != 1 {
+		t.Errorf("withdrawing twice recorded %d decisions", n)
+	}
+	deliver(t, e, "consent:")
+	if status, _ := sighting(first); status != 403 {
+		t.Errorf("the minor after the guardian withdrew again: %d", status)
+	}
+	if call(facilitator, "GET", "/classrooms/"+first.id+"/consent", nil, &list); len(list) != 1 || list[0].Status != "withdrawn" {
+		t.Errorf("the list after the guardian withdrew again: %+v", list)
 	}
 }

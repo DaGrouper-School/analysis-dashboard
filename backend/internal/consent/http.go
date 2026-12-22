@@ -272,10 +272,24 @@ func (m *Module) request(ctx context.Context, l Link, language string) (Request,
 		out.Status = *u.Consent
 	}
 	r, found, err := LatestRecord(ctx, m.db, u.ID, &l.ID)
+	if err != nil {
+		return Request{}, err
+	}
 	if found {
 		out.DecidedAt = &r.DecidedAt
 	}
-	return out, err
+	// A sheet recorded since they withdrew gives consent in its classroom:
+	// they see it given, and can withdraw it from here.
+	if out.Status == accounts.ConsentWithdrawn {
+		sheet, err := overruledAt(ctx, m.db, u.ID, accounts.ConsentWithdrawn)
+		if err != nil {
+			return Request{}, err
+		}
+		if sheet != nil {
+			out.Status, out.DecidedAt = accounts.ConsentGiven, sheet
+		}
+	}
+	return out, nil
 }
 
 // joinNames is names as a phrase, "A, B and C", or none when there are

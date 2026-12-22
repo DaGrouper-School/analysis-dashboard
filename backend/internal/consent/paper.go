@@ -134,6 +134,24 @@ func followLink(ctx context.Context, tx db.Querier, now time.Time, minor uuid.UU
 	return nil
 }
 
+// overruledAt is when the newest sheet that overrules a guardian's
+// decision by link was recorded: one newer than their every decision by
+// link, the newest of its classroom, saying otherwise. It is nil when the
+// decision holds in every classroom.
+func overruledAt(ctx context.Context, q db.Querier, minor uuid.UUID, decision accounts.Consent) (*time.Time, error) {
+	var at *time.Time
+	err := q.QueryRow(ctx, `
+		SELECT max(sheet.decided_at) FROM (
+			SELECT DISTINCT ON (classroom_id) decision, decided_at, seq FROM consent_records
+			WHERE user_id = $1 AND method = 'paper' ORDER BY classroom_id, decided_at DESC, seq DESC
+		) sheet
+		WHERE sheet.decision <> $2 AND NOT EXISTS (
+			SELECT 1 FROM consent_records link
+			WHERE link.user_id = $1 AND link.method = 'link' AND (link.decided_at, link.seq) > (sheet.decided_at, sheet.seq))`,
+		minor, decision).Scan(&at)
+	return at, err
+}
+
 // Effective is a minor's consent in a classroom: the newest of their
 // guardian's decisions by link and the sheets recorded in that classroom,
 // or, with none, what the account holds.
