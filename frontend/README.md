@@ -125,6 +125,8 @@ Folder layout follows [Bulletproof React](https://github.com/alan2207/bulletproo
 | `/classrooms/[id]`    | AP-03 classroom, members, invites; edit name and school          |
 | `/labs/[labId]`       | AP-05 devices, readings, record-data demo                        |
 | `/labs/[labId]/edit`  | Edit the lab and its site profile                                |
+| `/learn`              | LP-01 Learn: continue card and themes                            |
+| `/learn/[theme]`      | LP-01 a theme's modules and lessons, with progress               |
 | `/profile`            | Edit profile and address, sign out                               |
 
 Route groups `(auth)` and `(app)` hold the guards: signed-in users skip sign-up, and the app

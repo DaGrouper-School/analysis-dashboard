@@ -52,6 +52,8 @@ import type {
 	CurrentConditions,
 	Device,
 	Lab,
+	LearningHome,
+	LearningThemePage,
 	LabDetail,
 	Observation,
 	ObservationInput,
@@ -360,6 +362,14 @@ export interface PublicService {
 	contributor(participantId: number): Promise<PublicContributor>;
 }
 
+/** Learn (LP-01): short lessons, open to everyone. Signed-in people also get their progress. */
+export interface LearningService {
+	/** Every theme, and the lesson the viewer goes on with. */
+	home(): Promise<LearningHome>;
+	/** One theme: its modules and their lessons, in order. */
+	theme(themeId: string): Promise<LearningThemePage>;
+}
+
 export interface Services {
 	auth: AuthService;
 	profile: ProfileService;
@@ -369,6 +379,7 @@ export interface Services {
 	publicSite: PublicService;
 	consent: ConsentService;
 	hosting: HostingService;
+	learning: LearningService;
 	places: PlacesService;
 	registry: RegistryService;
 }

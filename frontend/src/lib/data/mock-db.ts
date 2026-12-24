@@ -19,6 +19,9 @@ import type {
 	Parameter,
 	DeviceType,
 	Lab,
+	LearningThemeSummary,
+	LessonBlock,
+	LessonSummary,
 	ObservationTemplate,
 	Reading,
 	User
@@ -148,6 +151,31 @@ export interface StoredHostApplication extends HostApplication {
 	token: string;
 }
 
+export interface StoredLearningTheme extends Omit<LearningThemeSummary, 'lessons' | 'completed'> {
+	/** The badge earned by finishing the theme. */
+	badgeId: string | null;
+}
+
+export interface StoredLearningModule {
+	id: string;
+	themeId: string;
+	title: string;
+	summary: string;
+	/** The badge earned by finishing the module. */
+	badgeId: string | null;
+}
+
+export interface StoredLearningLesson extends LessonSummary {
+	moduleId: string;
+	blocks: LessonBlock[];
+}
+
+export interface StoredLessonCompletion {
+	userId: string;
+	lessonId: string;
+	completedAt: string;
+}
+
 export interface MockDbState {
 	version: number;
 	users: User[];
@@ -197,6 +225,12 @@ export interface MockDbState {
 	badges: BadgeDefinition[];
 	/** Who earned which badge, and when. */
 	earnedBadges: { userId: string; badgeId: string; earnedAt: string }[];
+	/** Learn (LP-01): themes, modules and lessons, each in display order. Content, not code. */
+	learningThemes: StoredLearningTheme[];
+	learningModules: StoredLearningModule[];
+	learningLessons: StoredLearningLesson[];
+	/** Who finished which lesson, and when. It belongs to the person, whatever their classroom. */
+	lessonCompletions: StoredLessonCompletion[];
 	/** Readiness questions for hosting a classroom (AP-30), in order. */
 	hostQuestions: HostQuestion[];
 	hostApplications: StoredHostApplication[];
@@ -211,7 +245,7 @@ export interface MockDbState {
 
 const STORAGE_KEY = 'dagrouper:mock-db';
 // Bump when the shape changes: older saved data is dropped and reseeded.
-const VERSION = 40;
+const VERSION = 41;
 const RELOAD_KEY = 'dagrouper:reloaded-for-version';
 
 let memory: MockDbState | null = null;

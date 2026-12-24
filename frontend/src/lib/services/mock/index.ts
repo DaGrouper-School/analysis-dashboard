@@ -21,6 +21,7 @@ import { createMockConsent, createMockGuardian } from './consent';
 import { createMockExports } from './exports';
 import { createMockHosting } from './hosting';
 import { createMockLabs } from './labs';
+import { createMockLearning } from './learning';
 import { createMockPlaces } from './places';
 import { createMockPublic } from './public';
 import { createMockRegistry } from './registry';
@@ -348,6 +349,7 @@ export function createMockServices({
 
 		consent: createMockConsent({ delay, now }),
 		hosting: createMockHosting({ delay, now }),
+		learning: createMockLearning({ delay }),
 
 		places: createMockPlaces(delay),
 

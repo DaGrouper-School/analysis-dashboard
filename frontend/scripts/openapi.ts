@@ -34,6 +34,7 @@ const TAGS: Record<string, string> = {
 	publicSite: 'Public site',
 	consent: 'Guardian consent',
 	hosting: 'Hosting',
+	learning: 'Learn',
 	places: 'Places',
 	registry: 'Registry'
 };

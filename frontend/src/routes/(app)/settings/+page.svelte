@@ -228,7 +228,13 @@
 				{/if}
 			</div>
 		{:else if tab === 'badges'}
-			<BadgeShelf badges={data.badges} icon={ICONS.badges} />
+			<BadgeShelf badges={data.badges} icon={ICONS.badges}>
+				{#snippet action()}
+					<a href={resolve('/learn')} class="btn btn-ghost"
+						><Icon name="book" class="size-4" /> Open Learn</a
+					>
+				{/snippet}
+			</BadgeShelf>
 		{:else if tab === 'address'}
 			<section class="card max-w-2xl">
 				<h2 class="flex items-center gap-2 text-lg font-semibold">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { BadgeKind, ProfileBadge } from '#lib/domain/types.ts';
 	import BadgeCard from './BadgeCard.svelte';
@@ -11,8 +12,15 @@
 	let {
 		badges,
 		icon = 'award',
-		title = 'Badges'
-	}: { badges: ProfileBadge[]; icon?: string; title?: string } = $props();
+		title = 'Badges',
+		action
+	}: {
+		badges: ProfileBadge[];
+		icon?: string;
+		title?: string;
+		/** Under the count, such as the way to Learn on the person's own Settings. */
+		action?: Snippet;
+	} = $props();
 
 	const GROUPS: { kind: BadgeKind; label: string; hint: string }[] = [
 		{
@@ -50,6 +58,7 @@
 			<p class="mt-1 text-sm text-muted">
 				{earned.length} earned{badges.length > earned.length ? ` of ${badges.length}` : ''}
 			</p>
+			{#if action}<div class="mt-3">{@render action()}</div>{/if}
 		</div>
 		{#if earned.length}
 			<!-- The earned medals at a glance, newest first. -->

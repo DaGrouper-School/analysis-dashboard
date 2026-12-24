@@ -40,6 +40,8 @@ import type {
 	RawPage,
 	Device,
 	Lab,
+	LearningHome,
+	LearningThemePage,
 	LabDetail,
 	Observation,
 	SyncBatchResult,
@@ -214,6 +216,11 @@ export function createHttpServices(baseUrl: string): Services {
 				),
 			contributor: (participantId) =>
 				request<PublicContributor>('GET', `/public/contributors/${participantId}`)
+		},
+		learning: {
+			home: () => request<LearningHome>('GET', '/learning'),
+			theme: (themeId) =>
+				request<LearningThemePage>('GET', `/learning/themes/${encodeURIComponent(themeId)}`)
 		},
 		labs: {
 			listForClassroom: (classroomId) =>

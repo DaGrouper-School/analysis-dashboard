@@ -12,6 +12,12 @@ import type {
 	User
 } from '#lib/domain/types.ts';
 import type { MockDbState } from './mock-db';
+import {
+	learningLessons,
+	learningModules,
+	learningThemes,
+	seedLessonCompletions
+} from './seed-learning';
 import { DEFAULT_SHARING } from '#lib/domain/permissions.ts';
 
 /**
@@ -240,7 +246,12 @@ const siteContent: MockDbState['siteContent'] = {
 				'Every classroom on the map: what it measures, who runs it, and how to host one.',
 			href: '/classrooms'
 		},
-		{ id: 'learn', label: 'Learn', description: 'What the measurements mean.', href: null },
+		{
+			id: 'learn',
+			label: 'Learn',
+			description: 'Short lessons on science, measurements, history, languages and more.',
+			href: '/learn'
+		},
 		{
 			id: 'cop32',
 			label: 'COP32 Addis',
@@ -1749,19 +1760,21 @@ const earnedBadges: MockDbState['earnedBadges'] = Object.entries({
 	usr_sarah: {
 		bdg_orientation: '2026-09-02',
 		bdg_science: '2026-09-10',
+		bdg_station_keeper: '2026-09-14',
+		bdg_lab_in_a_bag: '2026-09-16',
 		bdg_measurements: '2026-09-18',
 		bdg_rain_catcher: '2026-09-25',
 		bdg_nassau_ocean: '2026-10-04',
-		bdg_station_keeper: '2026-10-09',
 		bdg_first_reviewed: '2026-10-21',
 		bdg_streak_30: '2026-11-20'
 	},
 	usr_abebe: {
 		bdg_orientation: '2026-09-05',
 		bdg_science: '2026-09-14',
+		bdg_station_keeper: '2026-09-18',
+		bdg_lab_in_a_bag: '2026-09-20',
 		bdg_measurements: '2026-09-22',
 		bdg_rain_catcher: '2026-09-29',
-		bdg_lab_in_a_bag: '2026-10-02',
 		bdg_certified: '2026-10-06',
 		bdg_trinity_soil: '2026-10-15',
 		bdg_first_reviewed: '2026-10-20'
@@ -1773,15 +1786,16 @@ const earnedBadges: MockDbState['earnedBadges'] = Object.entries({
 	usr_leila: {
 		bdg_orientation: '2026-08-20',
 		bdg_science: '2026-08-24',
-		bdg_measurements: '2026-08-29',
-		bdg_station_keeper: '2026-09-04',
-		bdg_lab_in_a_bag: '2026-09-04'
+		bdg_station_keeper: '2026-08-26',
+		bdg_lab_in_a_bag: '2026-08-28',
+		bdg_measurements: '2026-08-29'
 	},
 	usr_tesfaye: {
 		bdg_orientation: '2026-08-28',
 		bdg_science: '2026-09-01',
+		bdg_station_keeper: '2026-09-04',
+		bdg_lab_in_a_bag: '2026-09-06',
 		bdg_measurements: '2026-09-07',
-		bdg_lab_in_a_bag: '2026-09-12',
 		bdg_certified: '2026-09-15',
 		bdg_trinity_soil: '2026-09-30',
 		bdg_mentor: '2026-11-12'
@@ -1916,6 +1930,10 @@ export function createSeed(): Omit<MockDbState, 'version'> {
 		},
 		badges,
 		earnedBadges,
+		learningThemes,
+		learningModules,
+		learningLessons,
+		lessonCompletions: seedLessonCompletions(earnedBadges),
 		hostQuestions,
 		hostApplications,
 		samSources: [

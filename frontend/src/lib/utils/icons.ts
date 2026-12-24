@@ -175,6 +175,22 @@ export const UI_ICONS = {
 		{ d: 'M8.5 11h7M8.5 15h5' }
 	],
 	history: [{ d: 'M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2' }],
+	book: [
+		{
+			d: 'M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5ZM12 6.5v14'
+		}
+	],
+	// Learn's themes: a speech bubble with lines, a note, and a person mid-step.
+	languages: [{ d: 'M4 4h16v12h-9l-5 4.5V16H4V4ZM8 8.5h8M8 12h5' }],
+	music: [
+		{ d: 'M9 18V5.5L20 3v12.5' },
+		{ cx: 6.5, cy: 18, r: 2.5 },
+		{ cx: 17.5, cy: 15.5, r: 2.5 }
+	],
+	movement: [
+		{ cx: 14, cy: 4.5, r: 2 },
+		{ d: 'M5.5 10.5 9 8l4 .5 2 3.5 4 .5M13 8.5l-2 6 4 2.5v4.5M11 14.5 9 18l-4.5 1' }
+	],
 	layers: [{ d: 'm12 3 9 5-9 5-9-5 9-5ZM3 12.5l9 5 9-5M3 17l9 5 9-5' }],
 	database: [
 		{ d: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z' },

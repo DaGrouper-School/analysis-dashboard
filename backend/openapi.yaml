@@ -49,6 +49,8 @@ tags:
       change is sent to SAM as a `consent` attribute assertion, and SAM enforces it.
   - name: Hosting
     description: Applying to host a Global Classroom (AP-30). Applying needs no sign-in.
+  - name: Learn
+    description: "Learn (LP-01): short lessons, open to everyone. Signed-in people also get their progress."
   - name: Places
     description: Address lookup, proxied so the provider key stays on the server.
   - name: Registry
@@ -1903,6 +1905,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicContributor"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /learning:
+    get:
+      tags:
+        - Learn
+      operationId: learning.home
+      summary: Home
+      description: |-
+        Every theme, and the lesson the viewer goes on with.
+
+        With a session, progress is the signed-in user's. Without one it is null.
+
+        Access: public, no session needed.
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningHome"
+  /learning/themes/{themeId}:
+    get:
+      tags:
+        - Learn
+      operationId: learning.theme
+      summary: Theme
+      description: |-
+        One theme: its modules and their lessons, in order.
+
+        Access: public, no session needed.
+      security: []
+      parameters:
+        - name: themeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningThemePage"
         "404":
           $ref: "#/components/responses/NotFound"
   /consent/{token}:
@@ -4715,6 +4763,174 @@ components:
         - readings
         - credit
       additionalProperties: false
+    LearningHome:
+      type: object
+      properties:
+        themes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningThemeSummary"
+        continue:
+          anyOf:
+            - type: object
+              properties:
+                theme:
+                  $ref: "#/components/schemas/LearningThemeSummary"
+                moduleTitle:
+                  type: string
+                lesson:
+                  $ref: "#/components/schemas/LessonSummary"
+                lastLessonTitle:
+                  type:
+                    - string
+                    - "null"
+                  description: The lesson they finished last; null before their first.
+              required:
+                - theme
+                - moduleTitle
+                - lesson
+                - lastLessonTitle
+              additionalProperties: false
+            - type: "null"
+          description: Null for a visitor, and once every lesson is done.
+      required:
+        - themes
+        - continue
+      additionalProperties: false
+      description: "The Learn home: every theme, and where the viewer goes on."
+    LearningModule:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        lessons:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              completedAt:
+                type:
+                  - string
+                  - "null"
+              id:
+                type: string
+              title:
+                type: string
+              minutes:
+                type: number
+            required:
+              - completedAt
+              - id
+              - minutes
+              - title
+          description: "`completedAt` is null while the viewer has not finished it, and for a visitor."
+      required:
+        - id
+        - title
+        - summary
+        - lessons
+      additionalProperties: false
+      description: "A module: a few short lessons on one subject, in order."
+    LearningThemePage:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        icon:
+          type: string
+          description: A registry or UI icon name.
+        color:
+          type: string
+          description: As a CSS color.
+        required:
+          type: boolean
+          description: Must be passed to become a community scientist.
+        lessons:
+          type: number
+          description: How many lessons it has.
+        completed:
+          type:
+            - number
+            - "null"
+          description: How many the viewer finished; null for a visitor, who has no progress.
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningModule"
+      required:
+        - color
+        - completed
+        - icon
+        - id
+        - lessons
+        - modules
+        - required
+        - summary
+        - title
+      additionalProperties: false
+      description: "A theme's own page: its modules and their lessons, in order."
+    LearningThemeSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        icon:
+          type: string
+          description: A registry or UI icon name.
+        color:
+          type: string
+          description: As a CSS color.
+        required:
+          type: boolean
+          description: Must be passed to become a community scientist.
+        lessons:
+          type: number
+          description: How many lessons it has.
+        completed:
+          type:
+            - number
+            - "null"
+          description: How many the viewer finished; null for a visitor, who has no progress.
+      required:
+        - id
+        - title
+        - summary
+        - icon
+        - color
+        - required
+        - lessons
+        - completed
+      additionalProperties: false
+      description: A theme in Learn (LP-01), such as Science or Measurements, with the viewer's progress.
+        Themes are content set up by instructors, not code.
+    LessonSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        minutes:
+          type: number
+      required:
+        - id
+        - title
+        - minutes
+      additionalProperties: false
+      description: "One lesson in a list: its title and about how long it takes."
     MemberConsent:
       type: object
       properties:

@@ -1473,3 +1473,60 @@ export interface ProfileBadge extends BadgeDefinition {
 	/** The awarding classroom's name, for a classroom badge. */
 	classroomName: string | null;
 }
+
+/** One lesson in a list: its title and about how long it takes. */
+export interface LessonSummary {
+	id: string;
+	title: string;
+	minutes: number;
+}
+
+/** One piece of a lesson. More kinds come with the lesson page (LP-02). */
+export type LessonBlock = { type: 'text'; text: string };
+
+/**
+ * A theme in Learn (LP-01), such as Science or Measurements, with the viewer's progress. Themes are
+ * content set up by instructors, not code.
+ */
+export interface LearningThemeSummary {
+	id: string;
+	title: string;
+	summary: string;
+	/** A registry or UI icon name. */
+	icon: string;
+	/** As a CSS color. */
+	color: string;
+	/** Must be passed to become a community scientist. */
+	required: boolean;
+	/** How many lessons it has. */
+	lessons: number;
+	/** How many the viewer finished; null for a visitor, who has no progress. */
+	completed: number | null;
+}
+
+/** The Learn home: every theme, and where the viewer goes on. */
+export interface LearningHome {
+	themes: LearningThemeSummary[];
+	/** Null for a visitor, and once every lesson is done. */
+	continue: {
+		theme: LearningThemeSummary;
+		moduleTitle: string;
+		lesson: LessonSummary;
+		/** The lesson they finished last; null before their first. */
+		lastLessonTitle: string | null;
+	} | null;
+}
+
+/** A module: a few short lessons on one subject, in order. */
+export interface LearningModule {
+	id: string;
+	title: string;
+	summary: string;
+	/** `completedAt` is null while the viewer has not finished it, and for a visitor. */
+	lessons: (LessonSummary & { completedAt: string | null })[];
+}
+
+/** A theme's own page: its modules and their lessons, in order. */
+export interface LearningThemePage extends LearningThemeSummary {
+	modules: LearningModule[];
+}

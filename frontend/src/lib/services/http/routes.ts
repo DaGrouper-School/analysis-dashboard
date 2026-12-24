@@ -590,6 +590,24 @@ export const routes: Route[] = [
 			'Looked up by participant ID, the only identifier SAM stores. Every participant has a page, with no released values yet too. 404 only for an unknown ID.'
 	},
 
+	// Learn
+	{
+		method: 'learning.home',
+		http: 'GET',
+		path: '/learning',
+		access: 'public',
+		response: 'LearningHome',
+		notes: "With a session, progress is the signed-in user's. Without one it is null."
+	},
+	{
+		method: 'learning.theme',
+		http: 'GET',
+		path: '/learning/themes/{themeId}',
+		access: 'public',
+		response: 'LearningThemePage',
+		errors: [404]
+	},
+
 	// Guardian consent
 	{
 		method: 'consent.get',
