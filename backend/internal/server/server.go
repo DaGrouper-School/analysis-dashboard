@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/accounts"
+	"github.com/dagrouper-school/analysis-dashboard/backend/internal/badges"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/classrooms"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/consent"
 	"github.com/dagrouper-school/analysis-dashboard/backend/internal/db"
@@ -108,7 +109,7 @@ func New(d Deps) *App {
 			settingsapi.New(d.DB, a.accounts.Sessions(), d.Now),
 			consent.New(d.DB, a.accounts.Sessions(), d.Now, consent.Config{Email: d.Email, SMS: d.Accounts.SMS, FrontEnd: frontEnd(d.AllowedOrigins),
 				ShowTokens: d.Accounts.Demo, Limits: a.accounts}), labs.New(d.DB, a.accounts.Sessions(), d.Now, a.registry, d.SAM),
-			publicsite.New(d.DB, a.registry, d.SAM, a.accounts.Sessions(), d.Now))
+			publicsite.New(d.DB, a.registry, d.SAM, a.accounts.Sessions(), d.Now), badges.New(d.DB, a.accounts.Sessions()))
 	}
 	return a
 }

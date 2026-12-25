@@ -80,7 +80,12 @@ export const steps = [
 		query: { limit: 50 },
 		check: 'json.length > 0 && json.every((r) => r.sourceKind === "field" || r.sourceName.includes("gauge"))'
 	},
-	{ op: 'publicSite.contributor', params: { participantId: '{{abelParticipant}}' } },
+	{
+		op: 'publicSite.contributor',
+		params: { participantId: '{{abelParticipant}}' },
+		check: 'json.badges.length > 0 && json.badges.every((b) => b.earnedAt)'
+	},
+	{ op: 'profile.badges', name: "Abel's badges", as: 'abel', check: 'json.some((b) => b.earnedAt) && json.some((b) => !b.earnedAt)' },
 
 	// Platform configuration.
 	{ op: 'admin.listConsentTexts', as: 'admin', save: { consentVersion: 'json[0].version' } },

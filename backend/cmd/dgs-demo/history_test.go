@@ -106,6 +106,27 @@ func TestSeedIsConsistent(t *testing.T) {
 			}
 		}
 	}
+	keys := map[string]bool{}
+	for _, c := range Classrooms {
+		keys[c.Key] = true
+	}
+	ids := map[string]bool{}
+	for _, b := range Badges {
+		if ids[b.ID] || (b.Kind == "classroom") != keys[b.Classroom] || (b.RequiredByClassroom && b.Kind != "classroom") {
+			t.Errorf("badge %s: named twice, or its classroom %q does not fit its kind %s", b.ID, b.Classroom, b.Kind)
+		}
+		ids[b.ID] = true
+	}
+	for sub, earned := range Earned {
+		if !subs[sub] {
+			t.Errorf("badges for no one: %s", sub)
+		}
+		for badge := range earned {
+			if !ids[badge] {
+				t.Errorf("%s earned no badge %s", sub, badge)
+			}
+		}
+	}
 }
 
 func TestRefusesOutsideDevelopment(t *testing.T) {

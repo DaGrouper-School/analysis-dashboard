@@ -87,6 +87,16 @@ With these limits, guessing one code needs on the order of 10^5 numbers' worth o
 - **Public profile.** `setPublicProfile` shows the person's name and role next to their participant ID on contributor pages. It is refused for a minor ([Dashboards and public site](dashboards-and-public-site.md#contributors-and-credit)).
 - **Minors.** `markMinor` and `requestGuardianConsent` mark the account as a minor's and start consent ([Classrooms and permissions](classrooms-and-permissions.md#guardian-consent)).
 
+### Badges
+
+A person earns badges in Learn: platform modules everyone passes to become a community scientist (`required`), a classroom's own module (`classroom`), which that classroom may require of its contributors, and milestones (`achievement`).
+
+- **Content, not code.** `badges` holds each badge's definition and its place in the registry order; `earned_badges` holds who earned which, and when. The `internal/badges` package owns both.
+- **They belong to the person.** A badge earned in one classroom stays when they join another, or leave.
+- **`GET /me/badges`** lists, in registry order, the badges the person earned and the ones still to earn that apply to them: the required badges, the achievements, and the badges of the classrooms they are in. A classroom badge carries its classroom's name.
+- **On a contributor page** only the badges they earned show, and only with their public profile ([Dashboards and public site](dashboards-and-public-site.md#contributors-and-credit)).
+- **Until Learn is built** nothing awards badges and no screen defines them, so only the demo data has any: `dgs-demo` defines a set and awards some to each demo person.
+
 ### Platform admins
 
 A platform admin runs the programme: they set up classrooms and labs, decide host applications, keep the registry and the platform's configuration, register devices and manage members, and read nothing as admins ([Classrooms and permissions](classrooms-and-permissions.md#classrooms-in-sam)).
@@ -167,3 +177,4 @@ The demo people, classrooms, labs, devices and their history come from the front
 - Which SMS and email providers serve the pilot countries.
 - Whether a minor may sign in with Google, given Google's own age rules.
 - What protects an account whose phone number is given to someone else by the carrier.
+- How Learn awards badges, and who defines them.

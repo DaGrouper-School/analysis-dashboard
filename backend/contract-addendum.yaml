@@ -437,7 +437,7 @@ paths:
     get:
       operationId: publicSite.contributor
       x-change: changed
-      x-waits-for: The backend's contributor page in routes.ts, with the badges the backend keeps (BE-47)
+      x-waits-for: A decision on pages for contributors without a public profile, which the front end links to and gives a page without their name, and this service answers 404
       tags:
       - Public site
       summary: Contributor
@@ -498,6 +498,8 @@ components:
           $ref: openapi.yaml#/components/schemas/PublicContributor/properties/participantId
         profile:
           $ref: openapi.yaml#/components/schemas/PublicContributor/properties/profile
+        badges:
+          $ref: openapi.yaml#/components/schemas/PublicContributor/properties/badges
         classrooms:
           $ref: openapi.yaml#/components/schemas/PublicContributor/properties/classrooms
         total:
@@ -508,6 +510,7 @@ components:
       - content
       - participantId
       - profile
+      - badges
       - classrooms
       - total
       - recent
