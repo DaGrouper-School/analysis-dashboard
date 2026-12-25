@@ -46,7 +46,7 @@ describe('creating a classroom (AP-03)', () => {
 		]);
 
 		await signInAs('g-sarah');
-		const joined = await services.classrooms.acceptInvitation(detail.invitations[0].token);
+		const joined = await services.classrooms.acceptInvitation(detail.invitations[0].devToken!);
 		expect(joined.myRole).toBe('institution_head');
 		expect((await services.auth.getCurrentUser())?.role).toBe('custodian');
 	});
@@ -82,8 +82,8 @@ describe('creating a classroom (AP-03)', () => {
 		await services.classrooms.invite(classroom.id, [first.email], 'institution_head');
 		const pending = (await services.classrooms.get(classroom.id)).invitations;
 		expect(pending).toHaveLength(1);
-		expect(pending[0].token).not.toBe(first.token);
-		await expect(services.classrooms.getInvitation(first.token)).rejects.toMatchObject({
+		expect(pending[0].devToken).not.toBe(first.devToken);
+		await expect(services.classrooms.getInvitation(first.devToken!)).rejects.toMatchObject({
 			code: 'not_found'
 		});
 	});
@@ -139,13 +139,13 @@ describe('invitations', () => {
 		);
 		await services.auth.signOut();
 
-		const preview = await services.classrooms.getInvitation(invitation.token);
+		const preview = await services.classrooms.getInvitation(invitation.devToken!);
 		expect(preview).toMatchObject({ classroomName: 'Trinity Lab Classroom', status: 'pending' });
 
 		await signUpWithPhone('+251933000111', 'New Scientist', 'new.scientist@example.org');
-		const joined = await services.classrooms.acceptInvitation(invitation.token);
+		const joined = await services.classrooms.acceptInvitation(invitation.devToken!);
 		expect(joined).toMatchObject({ id: 'cls_trinity', myRole: 'community_scientist' });
-		await expect(services.classrooms.acceptInvitation(invitation.token)).rejects.toMatchObject({
+		await expect(services.classrooms.acceptInvitation(invitation.devToken!)).rejects.toMatchObject({
 			code: 'conflict'
 		});
 	});
@@ -283,6 +283,24 @@ describe('editing a classroom', () => {
 });
 
 describe('invitations shared with the invited person', () => {
+	it('lets only the person invited accept by the invitation alone', async () => {
+		await signInAs('g-tesfaye');
+		const [sent] = await services.classrooms.invite(
+			'cls_trinity',
+			['sarah.k@example.org'],
+			'facilitator'
+		);
+		await signInAs('g-leila');
+		await expect(services.classrooms.acceptMyInvitation(sent.id)).rejects.toMatchObject({
+			code: 'not_found'
+		});
+		await signInAs('g-sarah');
+		await services.classrooms.acceptMyInvitation(sent.id);
+		await expect(services.classrooms.acceptMyInvitation(sent.id)).rejects.toMatchObject({
+			code: 'conflict'
+		});
+	});
+
 	it('shows an invite to the person it was sent to when they sign in, and lets them join', async () => {
 		await signInAs('g-tesfaye');
 		await services.classrooms.invite('cls_trinity', ['sarah.k@example.org'], 'facilitator');
@@ -294,7 +312,7 @@ describe('invitations shared with the invited person', () => {
 			role: 'facilitator',
 			invitedByName: 'Tesfaye G.'
 		});
-		await services.classrooms.acceptInvitation(invitation.token);
+		await services.classrooms.acceptMyInvitation(invitation.id);
 		expect(await services.classrooms.listMyInvitations()).toEqual([]);
 		expect((await services.classrooms.listMine()).map((c) => c.id)).toContain('cls_trinity');
 

@@ -97,7 +97,6 @@
 							{CLASSROOM_ROLE_LABELS[invitation.role]} · invited by {invitation.invitedByName}
 						</p>
 					</div>
-					<CopyButton text={inviteUrl(invitation.token)} label="Copy link" />
 					{#if permissions.invite.includes(invitation.role)}
 						<button class="btn btn-ghost px-3 py-1.5 text-xs" onclick={() => resend(invitation)}
 							><Icon name="mail" class="size-3.5" /> Resend</button
@@ -125,6 +124,8 @@
 			</p>
 			{#if isMockDataSource}
 				<p class="mt-1 text-muted">Demo mode sends no email. Share the links below.</p>
+			{:else}
+				<p class="mt-1 text-muted">Each person gets their link by email.</p>
 			{/if}
 		</div>
 		<ul class="mt-4 divide-y divide-line">
@@ -134,7 +135,9 @@
 						<p class="truncate text-sm font-medium">{invitation.email}</p>
 						<p class="text-xs text-muted">{CLASSROOM_ROLE_LABELS[invitation.role]}</p>
 					</div>
-					<CopyButton text={inviteUrl(invitation.token)} label="Copy link" />
+					{#if invitation.devToken}
+						<CopyButton text={inviteUrl(invitation.devToken)} label="Copy link" />
+					{/if}
 				</li>
 			{/each}
 		</ul>

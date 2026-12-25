@@ -189,7 +189,7 @@ export const steps = [
 			answers: { storage: 'yes', lead: 'yes', connection: 'no', learners: '40' },
 			site: { placeName: 'Addis Ababa', country: 'Ethiopia', ecosystems: ['highland'], learners: 'Grade 9', studyGoals: 'Rain.' }
 		},
-		save: { applicationId: 'json.application.id', applicationToken: 'json.token' }
+		save: { applicationId: 'json.application.id', applicationToken: 'json.devToken' }
 	},
 	{ op: 'hosting.status', params: { token: '{{applicationToken}}' } },
 	{ op: 'hosting.list', as: 'admin' },
@@ -206,23 +206,14 @@ export const steps = [
 		save: { classroomId: 'json.id' }
 	},
 	{ op: 'admin.configureClassroom', as: 'admin', params: { classroomId: '{{classroomId}}' }, body: { stageId: 'pilot' } },
+	// The head accepts from their own list, by the invitation's ID: the
+	// link's token goes only by email.
 	{
 		op: 'classrooms.listMyInvitations',
 		as: 'newcomer',
-		check: 'json.some((i) => i.classroomName === "Postman " + pm.collectionVariables.get("run"))'
+		save: { headInvitation: 'json.find((i) => i.classroomName === "Postman " + pm.collectionVariables.get("run")).id' }
 	},
-	// The first invitation's token goes only by email. Inviting again
-	// replaces it, and demo mode shows the new one to whoever invites.
-	{
-		op: 'classrooms.invite',
-		name: 'the head is invited again',
-		as: 'admin',
-		params: { classroomId: '{{classroomId}}' },
-		body: { emails: ['sam@example.test'], role: 'institution_head' },
-		save: { headToken: 'json[0].token' }
-	},
-	{ op: 'classrooms.getInvitation', params: { token: '{{headToken}}' } },
-	{ op: 'classrooms.acceptInvitation', as: 'newcomer', params: { token: '{{headToken}}' } },
+	{ op: 'classrooms.acceptMyInvitation', as: 'newcomer', params: { invitationId: '{{headInvitation}}' } },
 	{
 		op: 'classrooms.get',
 		as: 'newcomer',
@@ -256,7 +247,7 @@ export const steps = [
 		as: 'newcomer',
 		params: { classroomId: '{{classroomId}}' },
 		body: { emails: ['keisha@baystreet.test'], role: 'community_scientist' },
-		save: { keishaToken: 'json[0].token' }
+		save: { keishaToken: 'json[0].devToken' }
 	},
 	{
 		op: 'classrooms.invite',
@@ -267,6 +258,8 @@ export const steps = [
 		save: { goneInvitation: 'json[0].id' }
 	},
 	{ op: 'classrooms.revokeInvitation', as: 'newcomer', params: { invitationId: '{{goneInvitation}}' }, expect: 204 },
+	// Demo mode shows whoever invites the link's token, so Keisha joins by the link.
+	{ op: 'classrooms.getInvitation', params: { token: '{{keishaToken}}' } },
 	{ op: 'classrooms.acceptInvitation', name: 'Keisha joins', as: 'keisha', params: { token: '{{keishaToken}}' } },
 	{ op: 'auth.getCurrentUser', name: "Keisha's ID", as: 'keisha', save: { keishaId: 'json.id' } },
 	{
@@ -443,7 +436,7 @@ export const steps = [
 		as: 'newcomer',
 		params: { classroomId: '{{classroomId}}' },
 		body: { emails: ['minor-{{run}}@example.test'], role: 'community_scientist' },
-		save: { minorToken: 'json[0].token' }
+		save: { minorToken: 'json[0].devToken' }
 	},
 	{ op: 'classrooms.acceptInvitation', name: 'the minor joins', as: 'minor', params: { token: '{{minorToken}}' } },
 	{ op: 'classrooms.listConsent', as: 'newcomer', params: { classroomId: '{{classroomId}}' } },

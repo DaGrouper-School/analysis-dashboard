@@ -42,7 +42,7 @@ describe('applying to host a Global Classroom (AP-30)', () => {
 
 	it('saves an application and shows its status by its link', async () => {
 		await services.auth.signOut();
-		const { application: saved, token } = await services.hosting.apply(application());
+		const { application: saved, devToken: token } = await services.hosting.apply(application());
 		expect(saved).toMatchObject({
 			institutionName: 'Lalibela Secondary School',
 			contactEmail: 'meron.d@example.org',
@@ -52,7 +52,7 @@ describe('applying to host a Global Classroom (AP-30)', () => {
 		// Only answers to the configured questions are kept.
 		expect(saved.answers).not.toHaveProperty('extra');
 		expect(saved).not.toHaveProperty('token');
-		expect(await services.hosting.status(token)).toMatchObject({
+		expect(await services.hosting.status(token!)).toMatchObject({
 			id: saved.id,
 			status: 'submitted'
 		});
@@ -85,7 +85,7 @@ describe('applying to host a Global Classroom (AP-30)', () => {
 	});
 
 	it('accepts an application once, then a classroom is created from it once', async () => {
-		const { token } = await services.hosting.apply(application());
+		const { devToken: token } = await services.hosting.apply(application());
 		await signInAs('g-leila');
 		const list = await services.hosting.list();
 		expect(list[0].institutionName).toBe('Lalibela Secondary School');
@@ -122,7 +122,7 @@ describe('applying to host a Global Classroom (AP-30)', () => {
 		// The applicant sees the decision on their link.
 		const lalibela = list.find((a) => a.institutionName === 'Lalibela Secondary School')!;
 		await services.hosting.decide(lalibela.id, false);
-		expect((await services.hosting.status(token)).status).toBe('declined');
+		expect((await services.hosting.status(token!)).status).toBe('declined');
 	});
 
 	it('splits ecosystems typed as a list', () => {

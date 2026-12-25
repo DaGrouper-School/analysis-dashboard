@@ -113,7 +113,7 @@ function toInvitation(state: MockDbState, invitation: StoredInvitation): Invitat
 		status: invitation.status,
 		invitedByName: state.users.find((u) => u.id === invitation.invitedBy)?.fullName ?? 'Someone',
 		createdAt: invitation.createdAt,
-		token: invitation.token
+		devToken: invitation.token
 	};
 }
 
@@ -121,7 +121,7 @@ function toPreview(state: MockDbState, invitation: StoredInvitation): Invitation
 	const classroom = state.classrooms.find((c) => c.id === invitation.classroomId);
 	if (!classroom) throw new ServiceError('not_found', 'This invitation is no longer valid.');
 	return {
-		token: invitation.token,
+		id: invitation.id,
 		classroomName: classroom.name,
 		institutionName: classroom.institutionName,
 		role: invitation.role,
@@ -218,6 +218,48 @@ export function createMockClassrooms({
 	now: () => number;
 }): ClassroomService {
 	const iso = () => new Date(now()).toISOString();
+
+	/** Joins the signed-in user by the invitation find picks; their email must match it. */
+	function accept(
+		find: (state: MockDbState, user: User) => StoredInvitation | undefined
+	): ClassroomSummary {
+		return updateDb((state) => {
+			const user = currentUser(state);
+			const invitation = find(state, user);
+			const classroom = state.classrooms.find((c) => c.id === invitation?.classroomId);
+			if (!invitation || !classroom || invitation.status === 'revoked') {
+				throw new ServiceError('not_found', 'This invitation is no longer valid.');
+			}
+			if (invitation.status === 'accepted') {
+				throw new ServiceError('conflict', 'This invitation has already been used.');
+			}
+			if (user.email?.toLowerCase() !== invitation.email) {
+				throw new ServiceError(
+					'forbidden',
+					`This invitation was sent to ${invitation.email}. Sign in with that email to accept it.`
+				);
+			}
+			const existing = state.memberships.find(
+				(m) => m.classroomId === classroom.id && m.userId === user.id
+			);
+			if (!existing) {
+				state.memberships.push({
+					classroomId: classroom.id,
+					userId: user.id,
+					role: invitation.role,
+					joinedAt: iso()
+				});
+			} else if (RANK[invitation.role] > RANK[existing.role]) {
+				existing.role = invitation.role;
+			}
+			if (invitation.role === 'institution_head' && user.role === 'community_scientist') {
+				user.role = 'institution_head';
+			}
+			invitation.status = 'accepted';
+			invitation.acceptedBy = user.id;
+			return summarize(state, user, classroom);
+		});
+	}
 
 	function createInvitation(
 		state: MockDbState,
@@ -667,42 +709,16 @@ export function createMockClassrooms({
 
 		async acceptInvitation(token) {
 			await delay();
-			return updateDb((state) => {
-				const user = currentUser(state);
-				const invitation = state.invitations.find((i) => i.token === token);
-				const classroom = state.classrooms.find((c) => c.id === invitation?.classroomId);
-				if (!invitation || !classroom || invitation.status === 'revoked') {
-					throw new ServiceError('not_found', 'This invitation is no longer valid.');
-				}
-				if (invitation.status === 'accepted') {
-					throw new ServiceError('conflict', 'This invitation has already been used.');
-				}
-				if (user.email?.toLowerCase() !== invitation.email) {
-					throw new ServiceError(
-						'forbidden',
-						`This invitation was sent to ${invitation.email}. Sign in with that email to accept it.`
-					);
-				}
-				const existing = state.memberships.find(
-					(m) => m.classroomId === classroom.id && m.userId === user.id
-				);
-				if (!existing) {
-					state.memberships.push({
-						classroomId: classroom.id,
-						userId: user.id,
-						role: invitation.role,
-						joinedAt: iso()
-					});
-				} else if (RANK[invitation.role] > RANK[existing.role]) {
-					existing.role = invitation.role;
-				}
-				if (invitation.role === 'institution_head' && user.role === 'community_scientist') {
-					user.role = 'institution_head';
-				}
-				invitation.status = 'accepted';
-				invitation.acceptedBy = user.id;
-				return summarize(state, user, classroom);
-			});
+			return accept((state) => state.invitations.find((i) => i.token === token));
+		},
+
+		async acceptMyInvitation(invitationId) {
+			await delay();
+			return accept((state, user) =>
+				state.invitations.find(
+					(i) => i.id === invitationId && i.email === user.email?.toLowerCase()
+				)
+			);
 		}
 	};
 }

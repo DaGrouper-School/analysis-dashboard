@@ -59,6 +59,7 @@ describe('permissionsFor', () => {
 		expect(can.manageMembers).toBe(true);
 		expect(can.seeUnreleased).toBe(false);
 		expect(can.openValuePage).toBe(false);
+		expect(can.recordReadings).toBe(false);
 		expect(can.releaseData).toBe(false);
 	});
 

@@ -63,8 +63,8 @@ export function permissionsFor(
 		manageDeviceAlerts: focal,
 		manageTypeAlerts: head,
 		manageDevices,
-		// Researchers only read.
-		recordReadings: admin || focal || role === 'community_scientist',
+		// Researchers only read, and platform admins record only as members.
+		recordReadings: focal || role === 'community_scientist',
 		releaseData: head || (facilitator && sharing.releasers === 'head_and_facilitators')
 	};
 }

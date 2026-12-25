@@ -26,14 +26,14 @@ type InvitationView struct {
 	Status        string     `json:"status"`
 	InvitedByName string     `json:"invitedByName"`
 	CreatedAt     time.Time  `json:"createdAt"`
-	// Token is the link's secret: the invitee gets it by email, and the
-	// client only in demo mode.
-	Token string `json:"token"`
+	// DevToken is the link's secret, in demo mode only; otherwise it goes
+	// only to the invitee, by email.
+	DevToken *string `json:"devToken"`
 }
 
 // Preview is the front end's InvitationPreview.
 type Preview struct {
-	Token           string     `json:"token"`
+	ID              string     `json:"id"`
 	ClassroomName   string     `json:"classroomName"`
 	InstitutionName string     `json:"institutionName"`
 	Role            roles.Role `json:"role"`
@@ -45,8 +45,8 @@ type Preview struct {
 func (m *Module) view(i Invitation) InvitationView {
 	v := InvitationView{ID: i.ID.String(), ClassroomID: i.ClassroomID.String(), Email: i.Email, Role: i.Role, Status: i.Status,
 		InvitedByName: i.InvitedByName, CreatedAt: i.CreatedAt}
-	if m.cfg.ShowTokens {
-		v.Token = i.Token
+	if m.cfg.ShowTokens && i.Token != "" {
+		v.DevToken = &i.Token
 	}
 	return v
 }
@@ -161,12 +161,12 @@ func (m *Module) revokeInvitation(w http.ResponseWriter, r *http.Request) error 
 }
 
 // preview is what an invitation shows, for its token.
-func (m *Module) preview(ctx context.Context, inv Invitation, token string) (Preview, error) {
+func (m *Module) preview(ctx context.Context, inv Invitation) (Preview, error) {
 	c, err := Get(ctx, m.db, inv.ClassroomID)
 	if err != nil {
 		return Preview{}, err
 	}
-	return Preview{Token: token, ClassroomName: c.Name, InstitutionName: c.InstitutionName, Role: inv.Role, Email: inv.Email,
+	return Preview{ID: inv.ID.String(), ClassroomName: c.Name, InstitutionName: c.InstitutionName, Role: inv.Role, Email: inv.Email,
 		Status: inv.Status, InvitedByName: inv.InvitedByName}, nil
 }
 
@@ -194,7 +194,7 @@ func (m *Module) getInvitation(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return refusal(err)
 	}
-	p, err := m.preview(r.Context(), inv, token)
+	p, err := m.preview(r.Context(), inv)
 	if err != nil {
 		return refusal(err)
 	}
@@ -202,16 +202,26 @@ func (m *Module) getInvitation(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// verifiedEmail is u's email when it is verified, nil otherwise. Anyone may
+// write any address in their profile, so only a verified one stands for the
+// link an invitation was sent with.
+func verifiedEmail(u accounts.User) *string {
+	if !u.EmailVerified {
+		return nil
+	}
+	return u.Email
+}
+
 func (m *Module) listMyInvitations(w http.ResponseWriter, r *http.Request) error {
 	u, _ := accounts.CurrentUser(r.Context())
 	out := []Preview{}
-	if u.Email != nil {
-		list, err := PendingFor(r.Context(), m.db, m.now(), *u.Email)
+	if email := verifiedEmail(u); email != nil {
+		list, err := PendingFor(r.Context(), m.db, m.now(), *email)
 		if err != nil {
 			return err
 		}
 		for _, inv := range list {
-			p, err := m.preview(r.Context(), inv, "")
+			p, err := m.preview(r.Context(), inv)
 			if err != nil {
 				return err
 			}
@@ -225,11 +235,33 @@ func (m *Module) listMyInvitations(w http.ResponseWriter, r *http.Request) error
 func (m *Module) acceptInvitation(w http.ResponseWriter, r *http.Request) error {
 	u, _ := accounts.CurrentUser(r.Context())
 	token := r.PathValue("token")
-	c, err := Accept(r.Context(), m.db, m.now(), token, u.ID, u.Email)
+	c, err := Accept(r.Context(), m.db, m.now(), ByTokenIn(token), u.ID, u.Email)
 	if errors.Is(err, ErrNotInvitee) {
 		inv, _ := ByToken(r.Context(), m.db, token)
 		return httpx.Forbidden("This invitation was sent to " + inv.Email + ". Sign in with that email to accept it.")
 	}
+	return m.joined(w, r, c, u, err)
+}
+
+// acceptMyInvitation accepts an invitation sent to the signed-in user's
+// verified email, by its ID: who they are stands for the link. Another
+// person's invitation is not found, the same as one that does not exist.
+func (m *Module) acceptMyInvitation(w http.ResponseWriter, r *http.Request) error {
+	u, _ := accounts.CurrentUser(r.Context())
+	id, err := uuid.Parse(r.PathValue("invitationId"))
+	if err != nil {
+		return httpx.NotFound(msgInvalidInvitation)
+	}
+	c, err := Accept(r.Context(), m.db, m.now(), ByIDIn(id), u.ID, verifiedEmail(u))
+	if errors.Is(err, ErrNotInvitee) {
+		err = ErrNoInvitation
+	}
+	return m.joined(w, r, c, u, err)
+}
+
+// joined answers an accepted invitation with the classroom as u now sees
+// it, or err refused.
+func (m *Module) joined(w http.ResponseWriter, r *http.Request, c Classroom, u accounts.User, err error) error {
 	if err != nil {
 		return refusal(err)
 	}

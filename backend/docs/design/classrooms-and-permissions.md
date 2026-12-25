@@ -39,10 +39,10 @@ The front end decides every permission with one function, `permissionsFor(viewer
 | `manageDeviceAlerts` | | ✓ | ✓ | | | This service |
 | `manageTypeAlerts` | | ✓ | | | | This service |
 | `manageDevices` | ✓ | ✓ | if `facilitatorsManageDevices` | | | SAM (`device:register`, `device:maintain`) |
-| `recordReadings` | see below | ✓ | ✓ | ✓ | | SAM (submit grant) |
+| `recordReadings` | | ✓ | ✓ | ✓ | | SAM (submit grant) |
 | `releaseData` | | ✓ | if `releasers` is `head_and_facilitators` | | | SAM (`dataset:publish`) |
 
-- The front end's grid lets a non-member admin record. Here an admin records, uploads and reads readings only as a member of the classroom, since the admins group holds no read or submit grant. This is an open contract question with the front end.
+- A platform admin records, uploads and reads unreleased readings only as a member of the classroom, since the admins group holds no read or submit grant ([Contract decisions](README.md#contract-decisions)).
 - A permission marked "This service" is checked by the module before anything is queued or relayed. One marked SAM is also checked here first, so the user gets a clear message, and SAM's refusal is the final word.
 
 ### Classrooms in SAM
@@ -100,10 +100,10 @@ A change is sent to SAM as the person whose decision it carries out, or not at a
 - `invite` sends one email per address, with a link carrying a random token. Only the token's hash is stored. Inviting an address again replaces its pending invitation, like a resend.
 - A new classroom invites the head its platform admin named, as this service.
 - An invitation expires after `DGS_INVITATION_TTL`, 14 days by default. An expired one shows as expired and cannot be accepted.
-- Accepting needs the token, a signed-in user, and that user's email matching the invitation.
+- Accepting needs a signed-in user whose email matches the invitation, and either the link's token or, from their own list, the invitation's ID. By ID the email must be verified, as one from Google is: who they are stands for the link, and anyone may write any address in their profile. Someone whose email is not verified uses the link. Another person's invitation by ID answers 404, the same as one that does not exist.
 - **An invitation follows its inviter.** When the inviter's role changes, their pending invitations to roles their new role does not hand on are revoked; when they leave, all of them are. Acceptance is sent as the inviter. If the inviter is gone, or does not hold a role that hands the invitation's role on, the invitation answers 404. It is never sent as this service instead, except for an invitation from a platform admin, whose changes go as this service.
-- `listMyInvitations` lists pending invitations to the signed-in user's email, newest first. `getInvitation` is public, so the link shows what it points to before sign-in.
-- Tokens are returned to the client only in demo mode ([Accounts and sign-in](accounts-and-sign-in.md#environments)).
+- `listMyInvitations` lists pending invitations to the signed-in user's verified email, newest first; for one that is not verified it is empty. `getInvitation` is public, so the link shows what it points to before sign-in.
+- Tokens are returned to the client only in demo mode, in `devToken` ([Accounts and sign-in](accounts-and-sign-in.md#environments)).
 
 ### Guardian consent
 
@@ -173,8 +173,6 @@ A participant under 18 is a minor. Consent is `pending` until a guardian answers
 
 ## Open questions
 
-- Whether heads may create classrooms (a contract question with the front end).
-- Whether a non-member admin may record or see unreleased readings, as the mock allows (a contract question with the front end).
 - Whether guardian links should expire, and whether a guardian's identity needs any check beyond holding the link.
 - At what age consent is needed in each pilot country.
 - Whether a new consent version asks guardians who already consented to consent again, and whether minors keep contributing meanwhile, decided with the data-protection review.

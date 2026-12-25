@@ -191,6 +191,11 @@ export interface MockDbState {
 	samSources: StoredSamSource[];
 	labs: Lab[];
 	devices: StoredDevice[];
+	/**
+	 * Devices removed from their labs. SAM keeps their readings, so their released values stay in
+	 * exports and on public pages, while the labs list only their current devices.
+	 */
+	removedDevices: StoredDevice[];
 	guardianConsents: StoredConsent[];
 	samAssertions: StoredAssertion[];
 	/** Badges people can earn in Learn (content, set up by admins). */
@@ -211,7 +216,7 @@ export interface MockDbState {
 
 const STORAGE_KEY = 'dagrouper:mock-db';
 // Bump when the shape changes: older saved data is dropped and reseeded.
-const VERSION = 40;
+const VERSION = 41;
 const RELOAD_KEY = 'dagrouper:reloaded-for-version';
 
 let memory: MockDbState | null = null;
@@ -337,4 +342,9 @@ export function newId(prefix: string): string {
 			? crypto.randomUUID()
 			: Math.random().toString(36).slice(2);
 	return `${prefix}_${random}`;
+}
+
+/** Every device that ever sent readings: current ones, then removed ones. */
+export function everyDevice(state: MockDbState): StoredDevice[] {
+	return [...state.devices, ...state.removedDevices];
 }

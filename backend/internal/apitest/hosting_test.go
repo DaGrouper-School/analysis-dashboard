@@ -82,7 +82,7 @@ func TestHostApplications(t *testing.T) {
 	}
 	var receipt hosting.Receipt
 	if status, no := call(nil, "", "POST", "/host/applications", hostApplication(" Meron@Lalibela.example "), &receipt); status != 200 ||
-		receipt.Token != "" || receipt.Application.Status != hosting.StatusSubmitted || receipt.Application.ContactEmail != "meron@lalibela.example" ||
+		receipt.DevToken != nil || receipt.Application.Status != hosting.StatusSubmitted || receipt.Application.ContactEmail != "meron@lalibela.example" ||
 		receipt.Application.ContactPhone != "+251911234567" || len(receipt.Application.Answers) != 4 {
 		t.Fatalf("applied: %d %+v %+v", status, receipt, no)
 	}
@@ -193,10 +193,10 @@ func TestHostTokensInDemo(t *testing.T) {
 	b, _ := json.Marshal(hostApplication("meron@lalibela.example"))
 	res, got := e.Do(t, "POST", "/api/host/applications", string(b))
 	var receipt hosting.Receipt
-	if err := json.Unmarshal([]byte(got), &receipt); err != nil || res.StatusCode != 200 || receipt.Token == "" {
+	if err := json.Unmarshal([]byte(got), &receipt); err != nil || res.StatusCode != 200 || receipt.DevToken == nil {
 		t.Fatalf("%d %s", res.StatusCode, got)
 	}
-	if res, _ := e.Do(t, "GET", "/api/host/status/"+receipt.Token, ""); res.StatusCode != 200 {
+	if res, _ := e.Do(t, "GET", "/api/host/status/"+*receipt.DevToken, ""); res.StatusCode != 200 {
 		t.Errorf("the demo token: %d", res.StatusCode)
 	}
 }

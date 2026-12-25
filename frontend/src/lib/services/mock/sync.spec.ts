@@ -35,6 +35,24 @@ const record = (clientId: string, observation: ObservationInput): SyncRecord => 
 
 const sentAt = (offsetMs = 0) => new Date(NOW + offsetMs).toISOString();
 
+describe('records dated ahead', () => {
+	it('stores them by every path, up to a day ahead', async () => {
+		await signInAbebe();
+		const hourAhead = '2026-10-20T10:00:00.000Z';
+		const twoDaysAhead = '2026-10-22T09:00:00.000Z';
+		await expect(services.labs.submitObservation(rain(3, hourAhead))).resolves.toBeTruthy();
+		await expect(services.labs.submitObservation(rain(3, twoDaysAhead))).rejects.toMatchObject({
+			fields: { observedAt: 'It is dated more than a day ahead.' }
+		});
+		const result = await services.labs.syncObservations({
+			sentAt: sentAt(),
+			records: [record('a1', rain(1, hourAhead)), record('a2', rain(1, twoDaysAhead))]
+		});
+		expect(result.results.map((r) => r.outcome)).toEqual(['stored', 'rejected']);
+		expect(result.results[0].clockFlags).toEqual(['observed_after_sent']);
+	});
+});
+
 describe('syncing observations saved offline (AP-16)', () => {
 	it('gives each record its own result', async () => {
 		await signInAbebe();

@@ -108,8 +108,8 @@ func PermissionsFor(viewer *Viewer, role Role, sharing Sharing) Permissions {
 		ManageDeviceAlerts: focal,
 		ManageTypeAlerts:   head,
 		ManageDevices:      admin || head || (facilitator && sharing.FacilitatorsManageDevices),
-		// Researchers only read.
-		RecordReadings: admin || focal || (member && role == CommunityScientist),
+		// Researchers only read, and platform admins record only as members.
+		RecordReadings: focal || (member && role == CommunityScientist),
 		ReleaseData:    head || (facilitator && sharing.Releasers == ReleasersHeadAndFacils),
 	}
 	switch {

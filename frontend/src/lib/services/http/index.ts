@@ -166,7 +166,9 @@ export function createHttpServices(baseUrl: string): Services {
 				request<ClassroomSummary>(
 					'POST',
 					`/invitations/by-token/${encodeURIComponent(token)}/accept`
-				)
+				),
+			acceptMyInvitation: (id) =>
+				request<ClassroomSummary>('POST', `/me/invitations/${encodeURIComponent(id)}/accept`)
 		},
 		// SAM's export service filters, sorts and applies each classroom's terms on the server.
 		exports: {

@@ -1029,7 +1029,7 @@ paths:
       operationId: classrooms.listMyInvitations
       summary: List my invitations
       description: |-
-        Pending invitations sent to the signed-in user's email, newest first.
+        Pending invitations sent to the signed-in user's verified email, newest first.
 
         Access: signed-in users. Classroom roles are checked on the server.
       responses:
@@ -1057,6 +1057,39 @@ paths:
         Access: signed-in users. Classroom roles are checked on the server.
       parameters:
         - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassroomSummary"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /me/invitations/{invitationId}/accept:
+    post:
+      tags:
+        - Classrooms
+      operationId: classrooms.acceptMyInvitation
+      summary: Accept my invitation
+      description: |-
+        Joins the signed-in user by one of their own pending invitations, which needs no link: their
+        sign-in stands for it, so their email must be verified. Another person's invitation is not
+        found.
+
+        Access: signed-in users. Classroom roles are checked on the server.
+      parameters:
+        - name: invitationId
           in: path
           required: true
           schema:
@@ -4348,12 +4381,15 @@ components:
       properties:
         application:
           $ref: "#/components/schemas/HostApplication"
-        token:
-          type: string
-          description: The backend emails the status link; the mock returns it.
+        devToken:
+          type:
+            - string
+            - "null"
+          description: "Demo only: the secret part of the status link. The link goes to the applicant by
+            email, and the backend returns it only in demo mode."
       required:
         - application
-        - token
+        - devToken
       additionalProperties: false
       description: "What the applicant gets back: the application and the secret part of its status link."
     HostApplicationStatus:
@@ -4528,9 +4564,12 @@ components:
           type: string
         createdAt:
           type: string
-        token:
-          type: string
-          description: Secret part of the invite link. The backend emails the link; the mock shows it.
+        devToken:
+          type:
+            - string
+            - "null"
+          description: "Demo only: the secret part of the invite link. The link goes to the invitee by email,
+            and the backend returns it only in demo mode."
       required:
         - id
         - classroomId
@@ -4539,12 +4578,12 @@ components:
         - status
         - invitedByName
         - createdAt
-        - token
+        - devToken
       additionalProperties: false
     InvitationPreview:
       type: object
       properties:
-        token:
+        id:
           type: string
         classroomName:
           type: string
@@ -4559,7 +4598,7 @@ components:
         invitedByName:
           type: string
       required:
-        - token
+        - id
         - classroomName
         - institutionName
         - role
