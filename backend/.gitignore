@@ -2,3 +2,4 @@
 /.dev/
 *.test
 *.out
+/postman/dgs.postman_collection.json

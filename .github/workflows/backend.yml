@@ -47,6 +47,9 @@ jobs:
         run: |
           npm ci
           npm run openapi:check -w frontend
+      - name: Postman collection builder
+        working-directory: .
+        run: npm test -w backend
       # SAM's module is private. The SAM reader GitHub App, installed on the
       # SAM repository, gives this job a token that may only read its
       # contents and is revoked when the job ends.

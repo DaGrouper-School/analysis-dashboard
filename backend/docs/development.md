@@ -83,6 +83,7 @@ The targets are the same as SAM's. `make help` lists them. The Makefile sets `DG
 | `db-up` | Starts the development and test databases, and SAM |
 | `up` | Builds and starts the service, its database and SAM, waiting until healthy |
 | `down` | Stops the stack and discards its data, SAM's included |
+| `postman` | Builds the Postman collection and runs it with newman against the stack `make up` started ([End-to-end checks](#end-to-end-checks)) |
 
 ## Configuration
 
@@ -425,6 +426,24 @@ Tests that need the database call `testutil.DB(t)`, which gives the test a datab
 
 **Signing in** in a test: `e.Google.Token(person, e.Clock.Now())` is an ID token from the fake Google the service trusts, and `e.NewClient()` a browser with its own cookies. `e.Clock` is the service's clock, moved by hand. `apitest.NewWith(t, apitest.Options{Demo: true})` turns demo mode on. `e.SMS` keeps the texts the service sends, so a test reads a code from it, and `e.DoFrom` sends a request from a client address, as a trusted proxy would pass it.
 
+### End-to-end checks
+
+`postman/build.mjs` writes a Postman collection, `postman/dgs.postman_collection.json`, that walks every operation of `openapi.yaml` and the addendum against the compose stack, and `make postman` builds it and runs it with newman:
+
+```sh
+npm ci            # once, at the repository root: newman and the builder's parser
+make up
+make postman
+```
+
+- **The walk** is in `postman/walk.mjs`, one step per request, in order: an operation, who sends it, its path, query and body, the status it must answer, and the values it keeps for later steps. It signs in as the demo people (`cmd/dgs-demo`) by their Google subjects, which demo mode accepts, and as a minor it signs up by phone, reading the code demo mode returns. Each person's session cookie is sent by hand, so the requests never mix people.
+- **Every operation.** Building fails when a step names an operation the contract lacks, and `npm test -w backend` fails with it. An operation the walk does not call is reported (`not walked: …`) and does not fail anything, because the front end adds operations to the contract before the backend serves them; once the backend serves one, it gets a step.
+- **Waiting for SAM.** A step that depends on something the outbox has not brought to SAM yet (a device still being set up, a member SAM does not hold) is marked `retry`: it is sent again every two seconds while the answer is `409`, `403` or `404`, up to 60 times. `until` waits the same way for the answer to show something, such as a device's first readings.
+- **Again on the same stack.** What it makes is named after the run, such as the stage `pm_<run>` and the classroom `Postman <run>`, so it passes again without `make down`. Host applications are limited to five an hour per client address, so a sixth run within the hour is refused there with `429`.
+- **In Postman:** import the collection and run it with the collection runner. `baseUrl` is `http://localhost:8090/api`; `DGS_API_URL` when building sets another.
+
+The builder's unit tests (`postman/build.test.mjs`) run with `npm test -w backend`.
+
 ### SAM's module
 
 SAM's repository is private, and `go.mod` lists its command as a tool (`go get -tool`), which pins its version with the other modules. Go fetches it with git, so:
@@ -442,7 +461,7 @@ To move to a newer SAM: `go get -tool github.com/dagrouper-school/sam/cmd/sam@<c
 - **Every endpoint** is called by an integration test in `internal/apitest`, so the contract check covers it.
 - Tests call `t.Parallel()`.
 
-CI (`.github/workflows/backend.yml`) runs on changes to `backend/`, the front end's services and domain, and the contract generator. It checks the contract is current, then runs `make tidy-check`, `make lint`, `make test` (against a PostGIS service container) and `make vulncheck`, and builds the image.
+CI (`.github/workflows/backend.yml`) runs on changes to `backend/`, the front end's services and domain, and the contract generator. It checks the contract is current and runs the Postman builder's tests, then runs `make tidy-check`, `make lint`, `make test` (against a PostGIS service container) and `make vulncheck`, and builds the image.
 
 ## The API contract
 
