@@ -5,7 +5,7 @@ import type {
 	HostApplicationInput,
 	HostApplicationReceipt,
 	HostQuestion,
-	ConsentRequest,
+	BackendConsentRequest,
 	ConsentSheet,
 	GuardianConsent,
 	MemberConsent,
@@ -36,7 +36,6 @@ import type {
 	PublicContributor,
 	PublicParameterPage,
 	PublicStation,
-	SiteContent,
 	RawPage,
 	Device,
 	Lab,
@@ -49,6 +48,7 @@ import type {
 	User
 } from '#lib/domain/types.ts';
 import { ServiceError, type ServiceErrorCode, type Services } from '../types';
+import { withSiteWords, type BackendContent } from '#lib/content/site-words.ts';
 
 /**
  * The real implementation: same interfaces, backed by the DaGrouper School backend, which
@@ -58,6 +58,12 @@ import { ServiceError, type ServiceErrorCode, type Services } from '../types';
  * front end never handles tokens.
  */
 export function createHttpServices(baseUrl: string): Services {
+	/** The consent text version each guardian link last showed, which a decision names. */
+	const consentVersions = new Map<string, number>();
+	/** A public page with the site's words, which the backend leaves to the front end. */
+	const withWords = <T extends { content: unknown }>(page: T): T =>
+		page && { ...page, content: withSiteWords(page.content as BackendContent) };
+
 	async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
 		let response: Response;
 		try {
@@ -103,7 +109,12 @@ export function createHttpServices(baseUrl: string): Services {
 			updateAddress: (address: Address) => request<User>('PUT', '/me/address', address),
 			completeOnboarding: () => request<User>('POST', '/me/onboarding/complete'),
 			setPublicProfile: (show) => request<User>('PUT', '/me/public-profile', { show }),
-			badges: () => request<ProfileBadge[]>('GET', '/me/badges'),
+			// A backend that keeps no badges answers not found: the profile shows none.
+			badges: () =>
+				request<ProfileBadge[]>('GET', '/me/badges').catch((e) => {
+					if (e instanceof ServiceError && e.code === 'not_found') return [];
+					throw e;
+				}),
 			// The backend sends the guardian their link; it is never returned to the minor.
 			requestGuardianConsent: (input) =>
 				request<GuardianConsent>('POST', '/me/guardian-consent', input),
@@ -178,10 +189,30 @@ export function createHttpServices(baseUrl: string): Services {
 		},
 		// Open to visitors: the backend serves these without a session, released data only.
 		// Public: the guardian's link. Each decision is asserted to SAM as `consent`.
+		// A decision names the version of the consent text the link showed; one that is no
+		// longer current is refused with `consent_text_changed`.
 		consent: {
-			get: (token) => request<ConsentRequest>('GET', `/consent/${encodeURIComponent(token)}`),
-			decide: (token, give) =>
-				request<ConsentRequest>('POST', `/consent/${encodeURIComponent(token)}`, { give })
+			get: async (token) => {
+				const got = await request<BackendConsentRequest>(
+					'GET',
+					`/consent/${encodeURIComponent(token)}`
+				);
+				if (got) consentVersions.set(token, got.version);
+				return got;
+			},
+			decide: async (token, give) => {
+				const version =
+					consentVersions.get(token) ??
+					(await request<{ version: number }>('GET', `/consent/${encodeURIComponent(token)}`))
+						?.version;
+				const got = await request<BackendConsentRequest>(
+					'POST',
+					`/consent/${encodeURIComponent(token)}`,
+					{ give, version }
+				);
+				if (got) consentVersions.set(token, got.version);
+				return got;
+			}
 		},
 
 		// Applying is public; deciding is for platform admins.
@@ -200,22 +231,29 @@ export function createHttpServices(baseUrl: string): Services {
 				)
 		},
 		publicSite: {
-			home: () => request<PublicHome>('GET', '/public/home'),
-			content: () => request<SiteContent>('GET', '/public/content'),
+			home: () => request<PublicHome>('GET', '/public/home').then(withWords),
+			content: () =>
+				request<BackendContent>('GET', '/public/content').then(
+					(content) => content && withSiteWords(content)
+				),
 			station: (classroomId) =>
-				request<PublicStation>('GET', `/public/classrooms/${encodeURIComponent(classroomId)}`),
+				request<PublicStation>('GET', `/public/classrooms/${encodeURIComponent(classroomId)}`).then(
+					withWords
+				),
 			parameter: (classroomId, parameterId) =>
 				request<PublicParameterPage>(
 					'GET',
 					`/public/classrooms/${encodeURIComponent(classroomId)}/parameters/${encodeURIComponent(parameterId)}`
-				),
+				).then(withWords),
 			profile: (classroomId) =>
 				request<PublicClassroomProfile>(
 					'GET',
 					`/public/classrooms/${encodeURIComponent(classroomId)}/profile`
-				),
+				).then(withWords),
 			contributor: (participantId) =>
 				request<PublicContributor>('GET', `/public/contributors/${participantId}`)
+					.then(withWords)
+					.then((c) => c && { ...c, badges: c.badges ?? [] })
 		},
 		labs: {
 			listForClassroom: (classroomId) =>

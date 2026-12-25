@@ -331,7 +331,7 @@ export const routes: Route[] = [
 		http: 'GET',
 		path: '/classrooms/{classroomId}/consent-sheet',
 		access: 'user',
-		response: 'ConsentSheet',
+		response: 'BackendConsentSheet',
 		errors: [404]
 	},
 	{
@@ -557,35 +557,35 @@ export const routes: Route[] = [
 		http: 'GET',
 		path: '/public/home',
 		access: 'public',
-		response: 'PublicHome'
+		response: 'BackendPublicHome'
 	},
 	{
 		method: 'publicSite.content',
 		http: 'GET',
 		path: '/public/content',
 		access: 'public',
-		response: 'SiteContent'
+		response: 'BackendSiteContent'
 	},
 	{
 		method: 'publicSite.station',
 		http: 'GET',
 		path: '/public/classrooms/{classroomId}',
 		access: 'public',
-		response: 'PublicStation'
+		response: 'BackendPublicStation'
 	},
 	{
 		method: 'publicSite.parameter',
 		http: 'GET',
 		path: '/public/classrooms/{classroomId}/parameters/{parameterId}',
 		access: 'public',
-		response: 'PublicParameterPage'
+		response: 'BackendPublicParameterPage'
 	},
 	{
 		method: 'publicSite.profile',
 		http: 'GET',
 		path: '/public/classrooms/{classroomId}/profile',
 		access: 'public',
-		response: 'PublicClassroomProfile',
+		response: 'BackendPublicClassroomProfile',
 		notes: 'Kit serial numbers are included only for members of the classroom.'
 	},
 	{
@@ -604,15 +604,18 @@ export const routes: Route[] = [
 		http: 'GET',
 		path: '/consent/{token}',
 		access: 'public',
-		response: 'ConsentRequest'
+		response: 'BackendConsentRequest'
 	},
 	{
 		method: 'consent.decide',
 		http: 'POST',
 		path: '/consent/{token}',
 		access: 'public',
-		body: '{ give: boolean }',
-		response: 'ConsentRequest',
+		body: 'ConsentDecision',
+		response: 'BackendConsentRequest',
+		errors: [400, 404, 409],
+		notes:
+			'A decision on a consent text that is no longer current is refused with `consent_text_changed`.',
 		args: ['x1', true]
 	},
 

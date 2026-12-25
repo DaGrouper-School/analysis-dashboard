@@ -96,6 +96,8 @@ export interface ConsentRequest {
 	decidedAt: string | null;
 	/** Positions from the contributor's phone are rounded to this many decimal places. */
 	coordinateDecimals: number;
+	/** The consent text the guardian decides on, filled in. The backend sends it; the mock has none. */
+	text?: ConsentSheetContent;
 }
 
 /** A Google account the demo sign-in offers (mock data source only), with what kind it is. */
@@ -1485,4 +1487,52 @@ export interface ProfileBadge extends BadgeDefinition {
 	earnedAt: string | null;
 	/** The awarding classroom's name, for a classroom badge. */
 	classroomName: string | null;
+}
+
+// ---- As the backend sends them ------------------------------------------------------------
+
+/**
+ * The site content the backend keeps: its stages and regions. The site's words stay in the front
+ * end, which adds them (`withSiteWords`).
+ */
+export type BackendSiteContent = Pick<SiteContent, 'stages' | 'regions'>;
+
+/** The public home as the backend sends it, with the site content it keeps. */
+export interface BackendPublicHome extends Omit<PublicHome, 'content'> {
+	content: BackendSiteContent;
+}
+
+/** A station page as the backend sends it, with the site content it keeps. */
+export interface BackendPublicStation extends Omit<PublicStation, 'content'> {
+	content: BackendSiteContent;
+}
+
+/** A parameter page as the backend sends it, with the site content it keeps. */
+export interface BackendPublicParameterPage extends Omit<PublicParameterPage, 'content'> {
+	content: BackendSiteContent;
+}
+
+/** A classroom profile as the backend sends it, with the site content it keeps. */
+export interface BackendPublicClassroomProfile extends Omit<PublicClassroomProfile, 'content'> {
+	content: BackendSiteContent;
+}
+
+/** A guardian's link as the backend sends it: with the consent text and its version. */
+export interface BackendConsentRequest extends ConsentRequest {
+	/** The consent text's version, which a decision names. */
+	version: number;
+	text: ConsentSheetContent;
+}
+
+/** A guardian's decision, naming the version of the consent text the link showed. */
+export interface ConsentDecision {
+	give: boolean;
+	/** The consent text's version the page showed. */
+	version: number;
+}
+
+/** The printable sheet as the backend sends it, with the consent text's version printed on it. */
+export interface BackendConsentSheet extends ConsentSheet {
+	/** The consent text's version, printed on the sheet and named when it is recorded. */
+	version: number;
 }

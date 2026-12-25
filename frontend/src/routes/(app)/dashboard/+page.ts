@@ -24,10 +24,14 @@ export const load: PageLoad = (event) => {
 		redirect(307, domainsHref(classroom, event.url.searchParams.get('device')));
 	}
 	if (tab) redirect(307, resolve('/(app)/dashboard/classrooms') + event.url.search);
-	return loadDashboard(event);
+	return _loadDashboard(event);
 };
 
-export async function loadDashboard({
+/**
+ * The dashboard's data, also loaded by the Classrooms page. Its name starts with `_`: SvelteKit
+ * refuses any other export from a page module.
+ */
+export async function _loadDashboard({
 	url,
 	parent,
 	depends
