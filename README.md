@@ -16,5 +16,12 @@ npm test         # tests in every workspace
 npm run build    # frontend static build
 ```
 
-Pushes to `main` deploy the front end to GitHub Pages (`.github/workflows/deploy-pages.yml`). In
-the repo's **Settings → Pages**, the source must be set to **GitHub Actions**.
+The demo site on GitHub Pages is the front end built with the mock data, so it never calls a backend.
+Pushes to `main` test and build it, but leave the site as it is. To publish it, open **Actions →
+Deploy to GitHub Pages**, choose **Run workflow** and keep `main`, or run:
+
+```sh
+gh workflow run deploy-pages.yml --ref main
+```
+
+In the repo's **Settings → Pages**, the source must be set to **GitHub Actions**.
