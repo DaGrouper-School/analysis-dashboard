@@ -90,6 +90,7 @@ func TestCheck(t *testing.T) {
 		{"no content", signOut, 204, http.Header{}, ""},
 		{"a declared error", signOut, 401, jsonHeader, `{"code":"unauthenticated","message":"Sign in first.","fields":{}}`},
 		{"an unexpected failure", dial, 500, jsonHeader, `{"code":"internal","message":"Something went wrong.","fields":{}}`},
+		{"an unexpected failure without fields", dial, 500, jsonHeader, `{"code":"internal","message":"Something went wrong."}`},
 	}
 	for _, tc := range ok {
 		if err := tc.op.Check(tc.status, tc.header, []byte(tc.body)); err != nil {
