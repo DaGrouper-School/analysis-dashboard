@@ -3,9 +3,9 @@
 DGS_ENV ?= development
 export DGS_ENV
 
-# Tests run against DGS_TEST_DATABASE_URL when it is set (any PostGIS server
-# tests may create databases on); otherwise against the compose test-db
-# service, which `make test` starts.
+# Tests run against DGS_TEST_DATABASE_URL when it is set (any server on SAM's
+# database image tests may create databases on); otherwise against the
+# compose test-db service, which `make test` starts.
 TEST_DB ?= postgres://postgres:dgs@127.0.0.1:55433/postgres?sslmode=disable
 
 # `make run` and `make migrate` use the compose db service unless

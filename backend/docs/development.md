@@ -28,11 +28,11 @@ make down                    # stops them and discards their data
 | `db` | `127.0.0.1:5433`, database `dgs` | The development data, kept in the `dgs-db` volume until `make down` |
 | `sam` | `127.0.0.1:8091` | SAM, built from the module version `go.mod` pins |
 | `sam-init` | | Runs once before `sam`: sets the deployment up (`sam bootstrap -json`) and onboards this service (`sam tenant create -name dgs -registry`), keeping the operator's key (`operator.json`) and the tenant file (`tenant.json`) in the `sam-config` volume |
-| `sam-db` | | SAM's database, on PostGIS, kept in the `sam-data` volume until `make down` |
+| `sam-db` | | SAM's database, on SAM's database image ([The database images](#the-database-images)), kept in the `sam-data` volume until `make down` |
 | `seed` | | Runs once the backend is healthy: `dgs seed`, the configuration and the registry |
 | `demo` | | Runs after `seed`: `dgs-demo`, the demo data ([The seeded stack](#the-seeded-stack)) |
 | `media` | `127.0.0.1:8333` | The S3-compatible store photos are kept in, SeaweedFS's S3 gateway, kept in the `media-data` volume until `make down` |
-| `test-db` | `127.0.0.1:55433` | The server the tests create their databases on, with PostGIS for the SAM the integration tests start. Its data is in memory, and it starts only with the `test` profile, which `make test` and `make db-up` use |
+| `test-db` | `127.0.0.1:55433` | The server the tests create their databases on, on SAM's database image for the SAM the integration tests start. Its data is in memory, and it starts only with the `test` profile, which `make test` and `make db-up` use |
 
 The ports differ from SAM's own stack, so both run side by side.
 
@@ -337,6 +337,12 @@ PostgreSQL 17, through `pgx` (`internal/db`). `db.Open` opens a pool of at most 
 
 **Advisory locks** are taken only through `db.Lock` (held by a connection until released), and `db.TryLock` and `db.LockTx` (held until the transaction ends), and every key is a constant in `internal/db/locks.go`, so no two uses share one by accident. `db.LockTx` waits for a lock held until the transaction ends. `MigrationLock` is held while migrations apply, `OutboxLock` for each pass of the outbox worker, `ReconcilerLock` for each pass of the reconciler, `SeedLock` while `dgs seed` runs, `RegistryLock` while an admin changes the registry, and `AlertRulesLock` while alert levels change.
 
+### The database images
+
+This service's database, `db`, is plain PostgreSQL 17. SAM's, `sam-db`, and the test server, `test-db`, run SAM's database image: PostGIS 3.5 on PostgreSQL 17 with TimescaleDB built onto it, which stores SAM's observations in compressed hypertables. No published image has both, so `sam-db/Dockerfile` builds it the way SAM's `db/Dockerfile` does, under the same tag, `sam-db:pg17-ts2.32.3`; compose builds it the first time, which takes some minutes, and a laptop that already holds SAM's image of that tag uses it as it is.
+
+The tag names the TimescaleDB version. When a SAM release moves to another version, change it in `sam-db/Dockerfile` and in the two image tags in `compose.yaml` together, as SAM's release does, before running against that release.
+
 ## Conventions
 
 - **Modules.** A module implements `server.Module`: `Routes(mux *http.ServeMux, prefix string)`. It is built in `server.New` from `Deps` and added to the list its routes are mounted from. The command and tests both build the service through `server.New`. The full module pattern is in the [design overview](design/README.md#modules).
@@ -410,7 +416,7 @@ make test-short   # only those that need no database or SAM
 make lint
 ```
 
-Tests that need the database call `testutil.DB(t)`, which gives the test a database of its own, migrated and dropped when it ends, so tests run in parallel without seeing each other's rows. Each is a copy of a template migrated once per set of migrations. `DGS_TEST_DATABASE_URL` is an admin connection to the server they are created on, which must have PostGIS; `make test` starts the compose `test-db` and points it there unless the variable is already set. Under `-short` these tests are skipped.
+Tests that need the database call `testutil.DB(t)`, which gives the test a database of its own, migrated and dropped when it ends, so tests run in parallel without seeing each other's rows. Each is a copy of a template migrated once per set of migrations. `DGS_TEST_DATABASE_URL` is an admin connection to the server they are created on, which must have PostGIS and TimescaleDB, as SAM's database image does; `make test` starts the compose `test-db` and points it there unless the variable is already set. Under `-short` these tests are skipped.
 
 ### Integration tests
 
@@ -463,7 +469,7 @@ To move to a newer SAM: `go get -tool github.com/dagrouper-school/sam/cmd/sam@<c
 - **Every endpoint** is called by an integration test in `internal/apitest`, so the contract check covers it.
 - Tests call `t.Parallel()`.
 
-CI (`.github/workflows/backend.yml`) runs on changes to `backend/`, the front end's services and domain, and the contract generator. It checks the contract is current and runs the Postman builder's tests, then runs `make tidy-check`, `make lint`, `make test` (against a PostGIS service container) and `make vulncheck`, and builds the image.
+CI (`.github/workflows/backend.yml`) runs on changes to `backend/`, the front end's services and domain, and the contract generator. It checks the contract is current and runs the Postman builder's tests, then builds SAM's database image (cached between runs), runs `make tidy-check`, `make lint`, `make test` (against the compose `test-db` on that image) and `make vulncheck`, and builds the image.
 
 ## The API contract
 

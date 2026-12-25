@@ -76,7 +76,7 @@ type Options struct {
 const TenantName = "dgs"
 
 // Start runs SAM until t ends. Its database is a new one on the server
-// DGS_TEST_DATABASE_URL names, which must have PostGIS. Like every
+// DGS_TEST_DATABASE_URL names, which must have PostGIS and TimescaleDB. Like every
 // database test it is skipped under -short.
 func Start(t testing.TB, o Options) *SAM {
 	t.Helper()
