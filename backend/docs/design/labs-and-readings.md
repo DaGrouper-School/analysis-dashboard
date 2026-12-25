@@ -108,7 +108,7 @@ The front end keeps observations made offline on the device and sends them as on
 ## Testing approach
 
 - **Unit:** unit conversion both ways, the minor's rounding, the clock-offset flag, the UUID v5 derivation, the consent refusal messages.
-- **Integration:** every reading of a multi-reading upload is stored; a retried batch stores once and returns duplicates; a minor without consent is refused here and by SAM; a lab still being set up answers 409; a head's device is in SAM in the lab's space with its type, identifier and `policy: flag`, registered by the head once SAM holds their membership, and a platform admin's by the admin; a removed device is retired in SAM.
+- **Integration:** every reading of a multi-reading upload is stored; one cut off halfway completes when it is sent again, with nothing stored twice; a retried batch stores once and returns duplicates; a minor without consent is refused here and by SAM; a lab still being set up answers 409; a head's device is in SAM in the lab's space with its type, identifier and `policy: flag`, registered by the head once SAM holds their membership, and a platform admin's by the admin; a removed device is retired in SAM.
 
 ## Open questions
 

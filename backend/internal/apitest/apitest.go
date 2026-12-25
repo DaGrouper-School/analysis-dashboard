@@ -72,6 +72,8 @@ type Options struct {
 	SendsPerHour int
 	// Places is how places are looked up; zero for the offline list.
 	Places places.Config
+	// SAMTransport carries this service's calls to SAM; nil for the default.
+	SAMTransport http.RoundTripper
 }
 
 // ClientHeader is the header the service reads a test client's address
@@ -144,6 +146,9 @@ func NewWith(t testing.TB, o Options) *Env {
 			return c.Checked(h, func(err error) { t.Errorf("contract: %v", err) }, Outside...)
 		}}
 	e.sam = e.SAM.Config(sam)
+	if o.SAMTransport != nil {
+		e.sam.HTTPClient = &http.Client{Transport: o.SAMTransport, Timeout: samaccess.CallTimeout}
+	}
 	e.Restart(o.Keys)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { (*e.handler.Load()).ServeHTTP(w, r) })
 	srv.Start()

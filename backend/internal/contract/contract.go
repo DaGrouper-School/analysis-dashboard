@@ -58,7 +58,7 @@ const internalSchema = `{
 		"message": {"type": "string"},
 		"fields": {"type": "object", "additionalProperties": {"type": "string"}}
 	},
-	"required": ["code", "message", "fields"],
+	"required": ["code", "message"],
 	"additionalProperties": false
 }`
 
