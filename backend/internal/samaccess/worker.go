@@ -41,8 +41,8 @@ type Kind struct {
 	// and name none.
 	ByPerson bool
 	// Apply sends a change's desired state to SAM. It returns nil once SAM
-	// holds it; ErrNotYet while another entity must reach SAM first; an
-	// error wrapped by Hold for what retrying cannot fix; and any other
+	// holds it; ErrMore when it sent a part and more is left; ErrNotYet
+	// while another entity must reach SAM first; an error wrapped by Hold for what retrying cannot fix; and any other
 	// error to be retried, or held as SAM's answer decides.
 	Apply func(ctx context.Context, a Attempt) error
 }
@@ -76,6 +76,13 @@ func (a Attempt) WithKey(ctx context.Context, what string) context.Context {
 // ErrNotYet means another entity must reach SAM first, such as a
 // classroom's groups before a membership. The change is retried, not held.
 var ErrNotYet = errors.New("waiting for another change to reach SAM")
+
+// ErrMore means the attempt sent a part of a long change, and more is left.
+// The change is due again at once, but after the others due, so that a long
+// change such as a large release never keeps consent withdrawn meanwhile
+// from reaching SAM. An applier returns it only once SAM holds more than
+// before the attempt.
+var ErrMore = errors.New("a part was sent, and more is left")
 
 // Hold marks err as what retrying cannot fix: the change is held for an
 // operator.
@@ -141,7 +148,8 @@ func (w *Worker) Run(ctx context.Context) {
 }
 
 // Pass sends the changes due now, if this instance holds the outbox lock,
-// and reports whether it did.
+// and reports whether it did. It ends early after a part of a long change,
+// so that the next pass sends what was queued meanwhile first.
 func (w *Worker) Pass(ctx context.Context) (bool, error) {
 	lock, err := w.pool.Begin(ctx)
 	if err != nil {
@@ -160,8 +168,12 @@ func (w *Worker) Pass(ctx context.Context) (bool, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		if err := w.record(ctx, r, w.attempt(ctx, r)); err != nil {
+		sent := w.attempt(ctx, r)
+		if err := w.record(ctx, r, sent); err != nil {
 			return true, err
+		}
+		if errors.Is(sent, ErrMore) {
+			break
 		}
 	}
 	return true, nil
@@ -182,14 +194,14 @@ type row struct {
 }
 
 // due is the latest pending version of each entity whose next attempt has
-// come. Older pending versions are never sent: each payload is the whole
-// desired state.
+// come, those that take access away first. Older pending versions are never
+// sent: each payload is the whole desired state.
 func (w *Worker) due(ctx context.Context) ([]row, error) {
 	rows, err := w.pool.Query(ctx, `
 		SELECT id, entity, kind, version, payload, actor_id, attempts, first_sent_at, takes_access_away FROM (
 			SELECT DISTINCT ON (entity) * FROM sam_outbox WHERE state = 'pending' ORDER BY entity, version DESC
 		) latest
-		WHERE next_attempt_at <= $1 ORDER BY next_attempt_at, id LIMIT $2`, w.now(), passLimit)
+		WHERE next_attempt_at <= $1 ORDER BY takes_access_away DESC, next_attempt_at, id LIMIT $2`, w.now(), passLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -254,6 +266,7 @@ type outcome int
 
 const (
 	done outcome = iota
+	more
 	retry
 	hold
 )
@@ -275,6 +288,9 @@ var retriedCodes = map[string]bool{
 func classify(err error) (outcome, time.Duration) {
 	if err == nil {
 		return done, 0
+	}
+	if errors.Is(err, ErrMore) {
+		return more, 0
 	}
 	var h holdError
 	if errors.As(err, &h) {
@@ -332,6 +348,9 @@ func (w *Worker) record(ctx context.Context, r row, err error) error {
 				WHERE entity = $1 AND version < $2 AND state IN ('pending', 'held')`, r.entity, r.version, now)
 			return err
 		})
+	case more:
+		_, err := w.pool.Exec(ctx, `UPDATE sam_outbox SET attempts = 0, next_attempt_at = $2, last_error = NULL WHERE id = $1`, r.id, now)
+		return err
 	case hold:
 		level, msg := slog.LevelWarn, "outbox change held"
 		if r.takesAccessAway {

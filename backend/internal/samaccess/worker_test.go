@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +40,7 @@ func TestClassify(t *testing.T) {
 		{nil, done},
 		{Hold(errors.New("unreadable")), hold},
 		{ErrNotYet, retry},
+		{ErrMore, more},
 		{context.DeadlineExceeded, retry},
 		{errors.New("connection refused"), retry},
 		{sam(503, "unavailable"), retry},
@@ -456,5 +458,49 @@ func TestAHeldChangeThatTakesAccessAwayIsAnError(t *testing.T) {
 	}
 	if levels["thing:a"] != "WARN" || levels["thing:b"] != "ERROR" {
 		t.Fatalf("levels %v in:\n%s", levels, log.String())
+	}
+}
+
+// TestALongChangeLetsOthersThrough: a change sent in parts ends the pass
+// after each part and is due again at once; what is due goes before its
+// next part, starting with what takes access away, and a part is no failed
+// attempt.
+func TestALongChangeLetsOthersThrough(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil)
+	var sent []string
+	answers := []error{&client.Error{Status: 503, Code: "unavailable"}, ErrMore}
+	var err error
+	b.worker, err = NewWorker(b.pool, b.worker.access, []Kind{{Name: "thing", Apply: func(_ context.Context, a Attempt) error {
+		sent = append(sent, a.Entity)
+		b.clock.Add(time.Second) // each attempt takes a second
+		if len(answers) == 0 {
+			return nil
+		}
+		answer := answers[0]
+		answers = answers[1:]
+		return answer
+	}}}, nil, b.clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.enqueue(Change{Entity: "thing:long", Kind: "thing", Payload: 1})
+	b.pass()
+	b.clock.Add(time.Second)
+	b.enqueue(Change{Entity: "thing:waiting", Kind: "thing", Payload: 1})
+	b.pass()
+	var attempts int
+	var last *string
+	if err := b.pool.QueryRow(context.Background(), `SELECT attempts, last_error FROM sam_outbox WHERE entity = 'thing:long'`).Scan(&attempts, &last); err != nil ||
+		attempts != 0 || last != nil || b.states("thing:long")[1] != "pending" {
+		t.Fatalf("after a part: %d attempts, error %v, %v, %v", attempts, last, b.states("thing:long"), err)
+	}
+	b.enqueue(Change{Entity: "thing:withdrawn", Kind: "thing", Payload: 1, TakesAccessAway: true})
+	b.pass()
+	if want := []string{"thing:long", "thing:long", "thing:withdrawn", "thing:waiting", "thing:long"}; !slices.Equal(sent, want) {
+		t.Fatalf("sent %v, want %v", sent, want)
+	}
+	if got := b.states("thing:long"); got[1] != "done" {
+		t.Fatalf("after the last part: %v", got)
 	}
 }

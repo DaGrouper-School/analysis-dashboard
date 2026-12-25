@@ -90,6 +90,8 @@ The worker:
 - **Runs on one replica,** chosen by an advisory lock, and checks for work every second.
 - **Works each entity on its own,** so one held or backed-off entity never delays another.
 - **Sends in version order per entity.** Only the latest pending version is sent: since each payload is the whole desired state, the rows it supersedes, waiting or held, are marked superseded unsent once SAM holds it.
+- **Sends what takes access away first,** such as consent withdrawn, of the changes due.
+- **Sends a long change in parts.** An applier returns "more" when it sent a part, as a large release does ([Sharing and release](dashboards-and-public-site.md#sharing-and-release)). The row is due again at once, after everything else due, so a long change never keeps the others waiting for longer than one part.
 - **Retries with backoff,** up to five minutes between attempts.
 - **Waits for dependencies.** An applier returns "not yet" when another entity must reach SAM first, such as a classroom's groups before a membership, or a head's own membership before rows sent as that head. The row is retried, not held.
 - **Holds what retrying cannot fix:** a refusal from SAM, a missing actor, a payload or kind this version cannot read. Held rows stay until an operator releases them.
