@@ -919,11 +919,20 @@ paths:
         - Classrooms
       operationId: classrooms.recordPaperConsent
       summary: Record paper consent
-      description: |-
+      description: >-
         Records a signed paper sheet: consent given or withdrawn, the day on it, and who recorded
-        it. Like the guardian's link, the decision is asserted to SAM as `consent`.
+
+        it. Like the guardian's link, the decision is asserted to SAM as `consent`. The decision
+        made
+
+        last counts: a sheet signed before it is kept and changes nothing, and the consent returned
+        is
+
+        the one that counts.
+
 
         The recorder is the signed-in user. The decision is asserted to SAM as `consent`.
+
 
         Access: signed-in users. Classroom roles are checked on the server.
       parameters:
@@ -3389,6 +3398,10 @@ components:
           type: string
         institutionName:
           type: string
+        version:
+          type: number
+          description: The consent text's version, printed on the sheet so the record names the words signed.
+            The backend sends it; the mock has no versions.
         content:
           $ref: "#/components/schemas/ConsentSheetContent"
         minors:
@@ -4986,6 +4999,9 @@ components:
         signedOn:
           type: string
           description: The day on the sheet, YYYY-MM-DD. Not in the future.
+        version:
+          type: number
+          description: The consent text's version printed on the sheet; the current one when left out.
       required:
         - give
         - guardianName

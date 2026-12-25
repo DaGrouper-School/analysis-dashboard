@@ -2,6 +2,7 @@ import type {
 	ConsentSheetContent,
 	ConsentStatus,
 	GuardianInput,
+	MemberConsent,
 	PaperConsentInput,
 	User
 } from '#lib/domain/types.ts';
@@ -46,11 +47,14 @@ export function normalizeGuardianContact(contact: string): string {
 
 /**
  * A paper consent sheet as recorded (AP-38): the guardian's name, and the day on the sheet, which
- * is a real date and not later than `today` (YYYY-MM-DD, in the recorder's time zone).
+ * is a real date and not later than `today` (YYYY-MM-DD, in the recorder's time zone). Where the
+ * consent text is `versioned`, also the version printed on the sheet: left out, the record would
+ * name the current text, whatever the guardian signed.
  */
 export function validatePaperConsent(
 	input: PaperConsentInput,
-	today: string
+	today: string,
+	{ versioned = false } = {}
 ): Record<string, string> {
 	const errors: Record<string, string> = {};
 	if (!input.guardianName.trim()) errors.guardianName = 'Enter the guardian’s name from the sheet.';
@@ -60,7 +64,26 @@ export function validatePaperConsent(
 	else if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) {
 		errors.signedOn = 'Enter a valid date.';
 	} else if (day > today) errors.signedOn = 'The date on the sheet can’t be in the future.';
+	if (versioned && !(Number.isInteger(input.version) && input.version! >= 1)) {
+		errors.version = 'Enter the version printed at the bottom of the sheet.';
+	}
 	return errors;
+}
+
+/**
+ * Whether a paper sheet signed on `signedOn` counts over the decision held now. The decision made
+ * last counts, so a sheet signed before the current one changes nothing however late it is
+ * recorded. On the day the guardian answered by link nobody knows which came first, and a
+ * withdrawal counts over consent.
+ */
+export function sheetCounts(
+	signedOn: string,
+	current: Pick<MemberConsent, 'status' | 'method' | 'signedOn' | 'decidedAt'>
+): boolean {
+	if (!current.decidedAt) return true;
+	if (current.method === 'paper') return !current.signedOn || signedOn >= current.signedOn;
+	const answered = localDay(new Date(current.decidedAt));
+	return signedOn > answered || (signedOn === answered && current.status === 'given');
 }
 
 /** Today as YYYY-MM-DD in the local time zone, for date fields and checks. */

@@ -140,7 +140,7 @@ func LatestRecord(ctx context.Context, q db.Querier, user uuid.UUID, link *uuid.
 	var r Record
 	err := q.QueryRow(ctx, `SELECT method, link_id, decision, guardian_name, text_version, coordinate_decimals, decided_at
 		FROM consent_records WHERE user_id = $1 AND ($2::uuid IS NULL OR link_id = $2)
-		ORDER BY decided_at DESC, id LIMIT 1`, user, link).
+		ORDER BY decided_at DESC, seq DESC LIMIT 1`, user, link).
 		Scan(&r.Method, &r.LinkID, &r.Decision, &r.Guardian, &r.TextVersion, &r.Decimals, &r.DecidedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, false, nil
@@ -163,7 +163,8 @@ func Decimals(ctx context.Context, q db.Querier) (int, error) {
 // the consent text's version they were shown, which must be current,
 // promising decimals, and sets the minor's consent, which reaches SAM
 // through the outbox. A decision the minor's consent already has records
-// nothing.
+// nothing, unless a sheet signed since the guardian's last decision says
+// otherwise in its classroom: the guardian's decision then holds there too.
 func Decide(ctx context.Context, q db.Querier, now time.Time, token string, give bool, shown, current, decimals int) (Link, error) {
 	var l Link
 	err := pgx.BeginFunc(ctx, q, func(tx pgx.Tx) error {
@@ -184,14 +185,18 @@ func Decide(ctx context.Context, q db.Querier, now time.Time, token string, give
 			decision = accounts.ConsentGiven
 		}
 		if u.Consent != nil && *u.Consent == decision {
-			return nil
+			if sheet, err := overruledAt(ctx, tx, l.UserID, decision); err != nil || sheet == nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO consent_records (id, user_id, method, link_id, decision, guardian_name, text_version, coordinate_decimals, decided_at)
 			VALUES ($1, $2, 'link', $3, $4, $5, $6, $7, $8)`, uuid.New(), l.UserID, l.ID, decision, l.GuardianName, shown, decimals, now); err != nil {
 			return err
 		}
-		_, err = accounts.SetConsent(ctx, tx, now, l.UserID, decision)
-		return err
+		if _, err = accounts.SetConsent(ctx, tx, now, l.UserID, decision); err != nil {
+			return err
+		}
+		return followLink(ctx, tx, now, l.UserID, decision)
 	})
 	return l, err
 }

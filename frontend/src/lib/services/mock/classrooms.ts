@@ -15,7 +15,12 @@ import {
 	validateSharing
 } from '#lib/domain/validation.ts';
 import { DEFAULT_SHARING, permissionsFor, releaseCutoff } from '#lib/domain/permissions.ts';
-import { fillConsentSheet, localDay, validatePaperConsent } from '#lib/domain/consent.ts';
+import {
+	fillConsentSheet,
+	localDay,
+	sheetCounts,
+	validatePaperConsent
+} from '#lib/domain/consent.ts';
 import {
 	newId,
 	readDb,
@@ -573,6 +578,9 @@ export function createMockClassrooms({
 				}
 				const minor = minorsIn(state, classroom.id).find((m) => m.id === userId);
 				if (!minor) throw new ServiceError('not_found', 'No member under 18 with that name.');
+				// A sheet signed before the decision held now changes nothing.
+				const current = toMemberConsent(state, minor);
+				if (!sheetCounts(input.signedOn.trim(), current)) return current;
 				const at = iso();
 				const value = input.give ? 'given' : 'withdrawn';
 				let stored = state.guardianConsents.find((c) => c.userId === minor.id);

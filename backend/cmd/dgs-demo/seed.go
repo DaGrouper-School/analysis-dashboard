@@ -10,8 +10,8 @@ type Person struct {
 	// Type is what the demo sign-in lists them as.
 	Type string
 	// Admin makes them a platform admin; PublicProfile shows their name
-	// on the public site.
-	Admin, PublicProfile bool
+	// on the public site; Minor marks them under 18.
+	Admin, PublicProfile, Minor bool
 	// Phone and Home finish their onboarding; New leaves it to whoever
 	// signs in as them.
 	Phone string
@@ -73,6 +73,11 @@ type Sighting struct {
 	Credit      bool
 }
 
+// Sheet is a minor's signed paper consent sheet, recorded by By.
+type Sheet struct {
+	Minor, By, Guardian string
+}
+
 // Classroom is a classroom and everything in it.
 type Classroom struct {
 	Key, Name, Institution string
@@ -88,6 +93,8 @@ type Classroom struct {
 	// ReleaseDaysAgo releases what was observed up to that many days
 	// before the newest reading's day; nil releases nothing.
 	ReleaseDaysAgo *int
+	// Sheets are minors' paper consent sheets recorded here.
+	Sheets []Sheet
 }
 
 func days(n int) *int { return &n }
@@ -98,6 +105,7 @@ var People = []Person{
 	{Sub: "demo-tesfaye", Name: "Tesfaye Bekele", Email: "tesfaye@trinity.test", Type: "Institution head", PublicProfile: true, Phone: "+251911200002", Home: addis},
 	{Sub: "demo-hana", Name: "Hana Girma", Email: "hana@trinity.test", Type: "Facilitator", Phone: "+251911200003", Home: addis},
 	{Sub: "demo-abel", Name: "Abel Mengistu", Email: "abel@trinity.test", Type: "Community scientist", PublicProfile: true, Phone: "+251911200004", Home: addis},
+	{Sub: "demo-liya", Name: "Liya Haile", Email: "liya@trinity.test", Type: "Community scientist under 18", Minor: true, Phone: "+251911200005", Home: addis},
 	{Sub: "demo-marcus", Name: "Marcus Rolle", Email: "marcus@baystreet.test", Type: "Institution head", Phone: "+12423570101", Home: nassau},
 	{Sub: "demo-keisha", Name: "Keisha Ferguson", Email: "keisha@baystreet.test", Type: "Community scientist", PublicProfile: true, Phone: "+12423570102", Home: nassau},
 	{Sub: "demo-amal", Name: "Amal Yusuf", Email: "amal@hargeisa.test", Type: "Institution head", Phone: "+252634000001", Home: hargeisa},
@@ -108,7 +116,8 @@ var People = []Person{
 var Classrooms = []Classroom{
 	{
 		Key: "trinity", Name: "Trinity Lab Classroom", Institution: "Trinity School, Addis Ababa", Head: "demo-tesfaye",
-		Members: []Member{{"demo-hana", "facilitator"}, {"demo-abel", "community_scientist"}},
+		Members: []Member{{"demo-hana", "facilitator"}, {"demo-abel", "community_scientist"}, {"demo-liya", "community_scientist"}},
+		Sheets:  []Sheet{{Minor: "demo-liya", By: "demo-hana", Guardian: "Selam Haile"}},
 		Config: map[string]any{"stageId": "operating", "regionId": "east_africa", "profile": map[string]any{
 			"areaCode": "ET-AA", "language": "am", "hostAgreementSigned": true,
 			"description": "Grade 9 to 11 students and community scientists in Addis Ababa, studying the school garden and the rain that feeds it.",

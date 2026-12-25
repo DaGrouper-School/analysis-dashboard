@@ -4,7 +4,7 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import { CONSENT_LABELS, localDay, validatePaperConsent } from '#lib/domain/consent.ts';
 	import type { ClassroomDetail, MemberConsent } from '#lib/domain/types.ts';
-	import { errorMessage, services, ServiceError } from '#lib/services/index.ts';
+	import { errorMessage, isMockDataSource, services, ServiceError } from '#lib/services/index.ts';
 
 	/**
 	 * Minors' guardian consent (AP-38): where each one stands, the printable sheet, and recording
@@ -30,8 +30,12 @@
 	let recordGive = $state(true);
 	let recordGuardian = $state('');
 	let recordDay = $state('');
+	/** Left for the recorder to copy: the sheet may carry an older text than the current one. */
+	let recordVersion = $state<number | null>(null);
 	let recordErrors = $state<Record<string, string>>({});
 	let recordError = $state('');
+	/** Said after a sheet that changed nothing, since a decision made later counts. */
+	let unchanged = $state('');
 	let recording = $state(false);
 
 	function openRecord(member: MemberConsent, give: boolean) {
@@ -39,22 +43,37 @@
 		recordGive = give;
 		recordGuardian = member.guardianName ?? '';
 		recordDay = localDay();
+		recordVersion = null;
 		recordErrors = {};
 		recordError = '';
+		unchanged = '';
 		recordOpen = true;
 	}
 
 	async function saveRecord(event: SubmitEvent) {
 		event.preventDefault();
 		if (!recordFor) return;
-		const input = { give: recordGive, guardianName: recordGuardian, signedOn: recordDay };
-		recordErrors = validatePaperConsent(input, localDay());
+		const input = {
+			give: recordGive,
+			guardianName: recordGuardian,
+			signedOn: recordDay,
+			version: recordVersion ?? undefined
+		};
+		recordErrors = validatePaperConsent(input, localDay(), { versioned: !isMockDataSource });
 		recordError = '';
 		if (Object.keys(recordErrors).length) return;
 		recording = true;
 		try {
-			await services.classrooms.recordPaperConsent(classroom.id, recordFor.userId, input);
+			const held = await services.classrooms.recordPaperConsent(
+				classroom.id,
+				recordFor.userId,
+				input
+			);
 			recordOpen = false;
+			unchanged =
+				held.status === (recordGive ? 'given' : 'withdrawn')
+					? ''
+					: `The sheet changed nothing for ${held.fullName}. Their guardian decided otherwise on the same day or later, and that decision counts.`;
 			await onrefresh();
 		} catch (e) {
 			if (e instanceof ServiceError) recordErrors = e.fields;
@@ -145,6 +164,7 @@
 	{:else}
 		<p class="mt-4 text-sm text-muted">No members under 18 in this classroom.</p>
 	{/if}
+	{#if unchanged}<p class="mt-4 text-sm" role="status">{unchanged}</p>{/if}
 </section>
 
 {#if recordFor}
@@ -156,8 +176,8 @@
 		<form id="record-form" class="space-y-4" onsubmit={saveRecord} novalidate>
 			<p class="text-sm text-muted">
 				{recordGive
-					? `${recordFor.fullName} can send observations as soon as you save this.`
-					: `${recordFor.fullName} can no longer send observations once you save this.`}
+					? `${recordFor.fullName} can send observations as soon as you save this, unless their guardian withdrew consent after signing.`
+					: `${recordFor.fullName} can no longer send observations once you save this, unless their guardian gave consent after signing.`}
 				The decision is recorded with your name and today's date.
 			</p>
 			<div>
@@ -180,6 +200,24 @@
 				/>
 				{#if recordErrors.signedOn}<p class="field-error">{recordErrors.signedOn}</p>{/if}
 			</div>
+			{#if !isMockDataSource}
+				<div>
+					<label class="label" for="record-version">Consent text version on the sheet</label>
+					<input
+						id="record-version"
+						type="number"
+						min="1"
+						step="1"
+						aria-describedby="record-version-hint"
+						class={['input', recordErrors.version && 'input-error']}
+						bind:value={recordVersion}
+					/>
+					<p id="record-version-hint" class="mt-1 text-xs text-muted">
+						Printed at the bottom of the sheet, as “Consent text version”.
+					</p>
+					{#if recordErrors.version}<p class="field-error">{recordErrors.version}</p>{/if}
+				</div>
+			{/if}
 			{#if recordError && !Object.keys(recordErrors).length}
 				<p class="field-error" role="alert">{recordError}</p>
 			{/if}

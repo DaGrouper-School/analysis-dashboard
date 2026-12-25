@@ -240,7 +240,9 @@ export interface ClassroomService {
 	listConsent(classroomId: string): Promise<MemberConsent[]>;
 	/**
 	 * Records a signed paper sheet: consent given or withdrawn, the day on it, and who recorded
-	 * it. Like the guardian's link, the decision is asserted to SAM as `consent`.
+	 * it. Like the guardian's link, the decision is asserted to SAM as `consent`. The decision made
+	 * last counts: a sheet signed before it is kept and changes nothing, and the consent returned is
+	 * the one that counts.
 	 */
 	recordPaperConsent(
 		classroomId: string,

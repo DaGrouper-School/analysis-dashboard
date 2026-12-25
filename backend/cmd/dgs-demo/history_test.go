@@ -93,6 +93,11 @@ func TestSeedIsConsistent(t *testing.T) {
 				t.Errorf("%s: no member %s", c.Key, m.Sub)
 			}
 		}
+		for _, sh := range c.Sheets {
+			if !subs[sh.Minor] || !subs[sh.By] {
+				t.Errorf("%s: a sheet for %s by %s", c.Key, sh.Minor, sh.By)
+			}
+		}
 		for _, l := range c.Labs {
 			for _, d := range l.Devices {
 				if d.Reader != "" && !subs[d.Reader] {

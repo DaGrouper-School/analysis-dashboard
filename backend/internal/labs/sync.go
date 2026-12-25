@@ -170,8 +170,8 @@ func (m *Module) recordFor(r *http.Request, u accounts.User, rec SyncRecord, sen
 	} else if !canRecord(can) {
 		return Observation{}, false, httpx.Forbidden(msgCannotObserve)
 	}
-	if block := ContributionBlock(u); block != "" {
-		return Observation{}, false, httpx.Forbidden(block)
+	if block, err := contributionBlock(r.Context(), m.db, u, l.ClassroomID); err != nil || block != "" {
+		return Observation{}, false, errors.Join(err, forbiddenIf(block))
 	}
 	id := SyncID(u.ID, rec.ClientID)
 	return m.Record(ctx, l, u, rec.Observation, rec.Credit, FormBatch, RecordOptions{ID: &id, SentAt: sentAt})

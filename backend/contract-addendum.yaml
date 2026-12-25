@@ -509,6 +509,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConsentTextChanged'
+  /classrooms/{classroomId}/consent-sheet:
+    get:
+      operationId: classrooms.consentSheet
+      x-change: changed
+      x-waits-for: The consent sheet's version always there, as this service sends it
+      tags:
+      - Classrooms
+      summary: Consent sheet
+      description: 'The printable consent sheet: the current consent text in the reader''s language (?language=, en by
+        default), filled in for the classroom, and its version, printed on the sheet and named when it is recorded. Access:
+        the classroom''s head and facilitators.'
+      parameters:
+      - name: classroomId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentSheetWithVersion'
+        '401':
+          $ref: openapi.yaml#/components/responses/Unauthenticated
+        '403':
+          $ref: openapi.yaml#/components/responses/Forbidden
+        '404':
+          $ref: openapi.yaml#/components/responses/NotFound
   /public/classrooms/{classroomId}:
     get:
       operationId: publicSite.station
@@ -753,6 +783,28 @@ components:
       - classrooms
       - total
       - recent
+      additionalProperties: false
+    ConsentSheetWithVersion:
+      type: object
+      description: The front end's ConsentSheet, with the consent text's version printed on it.
+      properties:
+        classroomName:
+          type: string
+        institutionName:
+          type: string
+        version:
+          type: integer
+          description: The consent text's version, printed on the sheet and named when it is recorded.
+        content:
+          $ref: openapi.yaml#/components/schemas/ConsentSheetContent
+        minors:
+          $ref: openapi.yaml#/components/schemas/ConsentSheet/properties/minors
+      required:
+      - classroomName
+      - institutionName
+      - version
+      - content
+      - minors
       additionalProperties: false
     PublicStationWithContent:
       type: object

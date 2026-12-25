@@ -79,15 +79,23 @@ const (
 
 // ContributionBlock is why the user may not send observations, as the
 // front end's contributionBlock says it, or "" when they may: a minor needs
-// their guardian's given consent, by this service's own record.
-func ContributionBlock(u accounts.User) string {
-	if u.Minor == nil || !*u.Minor || u.Consent != nil && *u.Consent == accounts.ConsentGiven {
+// their guardian's given consent in the classroom, by this service's own
+// record, the newest of the guardian's link decisions and the sheets
+// recorded there.
+func ContributionBlock(u accounts.User, inClassroom *accounts.Consent) string {
+	if u.Minor == nil || !*u.Minor || inClassroom != nil && *inClassroom == accounts.ConsentGiven {
 		return ""
 	}
-	if u.Consent != nil && *u.Consent == accounts.ConsentWithdrawn {
+	if inClassroom != nil && *inClassroom == accounts.ConsentWithdrawn {
 		return msgWithdrawn
 	}
 	return msgNoConsent
+}
+
+// contributionBlock is ContributionBlock for u in classroom.
+func contributionBlock(ctx context.Context, q db.Querier, u accounts.User, classroom uuid.UUID) (string, error) {
+	c, err := consent.Effective(ctx, q, u, classroom)
+	return ContributionBlock(u, c), err
 }
 
 // CheckReading reports what is wrong with a reading, by field, as the
@@ -224,8 +232,8 @@ func (m *Module) recorder(r *http.Request) (Device, Lab, accounts.User, error) {
 	if err != nil {
 		return d, Lab{}, u, err
 	}
-	if block := ContributionBlock(u); block != "" {
-		return d, Lab{}, u, httpx.Forbidden(block)
+	if block, err := contributionBlock(r.Context(), m.db, u, d.ClassroomID); err != nil || block != "" {
+		return d, Lab{}, u, errors.Join(err, forbiddenIf(block))
 	}
 	if d.SAMDeviceID == nil {
 		return d, Lab{}, u, httpx.New(httpx.CodeConflict, msgNotReady)
@@ -356,4 +364,12 @@ func keepRelayed(ctx context.Context, q db.Querier, r Reading, form string, by, 
 	_, err := q.Exec(ctx, `INSERT INTO relayed_records (reading_id, form, lab_id, device_id, recorded_by, credit_user_id, received_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (reading_id) DO NOTHING`, r.ID, form, r.LabID, device, by, credit, r.ReceivedAt)
 	return err
+}
+
+// forbiddenIf is a refusal with message, or nil for none.
+func forbiddenIf(message string) error {
+	if message == "" {
+		return nil
+	}
+	return httpx.Forbidden(message)
 }
