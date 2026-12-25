@@ -15,7 +15,7 @@ How to build, run and test the service as it stands, and the conventions its cod
 ## Running
 
 ```sh
-make up                      # the service, its database and SAM, waiting until healthy
+make up                      # the service, its database and SAM, seeded with demo data
 curl -s localhost:8090/healthz
 make down                    # stops them and discards their data
 ```
@@ -29,11 +29,38 @@ make down                    # stops them and discards their data
 | `sam` | `127.0.0.1:8091` | SAM, built from the module version `go.mod` pins |
 | `sam-init` | | Runs once before `sam`: sets the deployment up (`sam bootstrap -json`) and onboards this service (`sam tenant create -name dgs -registry`), keeping the operator's key (`operator.json`) and the tenant file (`tenant.json`) in the `sam-config` volume |
 | `sam-db` | | SAM's database, on PostGIS, kept in the `sam-data` volume until `make down` |
+| `seed` | | Runs once the backend is healthy: `dgs seed`, the configuration and the registry |
+| `demo` | | Runs after `seed`: `dgs-demo`, the demo data ([The seeded stack](#the-seeded-stack)) |
+| `media` | `127.0.0.1:8333` | The S3-compatible store photos are kept in, SeaweedFS's S3 gateway, kept in the `media-data` volume until `make down` |
 | `test-db` | `127.0.0.1:55433` | The server the tests create their databases on, with PostGIS for the SAM the integration tests start. Its data is in memory, and it starts only with the `test` profile, which `make test` and `make db-up` use |
 
 The ports differ from SAM's own stack, so both run side by side.
 
 **SAM in compose.** The tenant was onboarded with issuer `http://backend:8090` and key set `http://backend:8090/api/.well-known/jwks.json`. SAM fetches the key set by container name, which `SAM_ALLOW_PRIVATE_KEY_SETS=true` allows, and never in production. In development the service signs with a key it generates at start-up, so a restart changes it; SAM fetches the set again when a token names a key it does not hold.
+
+### The seeded stack
+
+`make up` gives a stack with demo data. `cmd/dgs-demo` makes it: made-up people, three classrooms with their labs and devices, a season of station readings and daily rain gauge readings, a few species sightings, and releases. Its data is written for the backend and kept in `cmd/dgs-demo/seed.go`; the history is drawn from each station's climate in `history.go`, the same values on every run.
+
+- **Through the API.** It signs in to the running backend in demo mode as each person and does what they would: everyone but the new account finishes onboarding, with a phone verified by the code demo mode returns and an address, an admin creates and configures the classrooms, heads and members accept their invitations (demo mode shows their tokens), heads make labs and devices and send their stations' readings, members read the rain gauges and take credit, and heads release. Everything goes through the checks real use does, and reaches SAM as the person who recorded it. Calls that wait on SAM, because the outbox has not brought something there yet, are retried for up to three minutes.
+- **Straight to the database** only for what has no API: the demo accounts (`demo_accounts`), each person being an adult, and the platform admin.
+- **Again and again.** What it made is kept in `seed_history` by key, with the newest reading's time fixed at the first run, so running it again makes nothing twice and undoes nothing done since. It stays empty outside development and test.
+- **Never elsewhere.** It refuses to run unless `DGS_ENV` is `development` or `test`, and needs the backend running with `DGS_DEMO=true`, which compose sets for the development backend. The service's packages never import it, and its image is not the service's.
+- **Running it by hand:** `DGS_ENV=development DGS_DATABASE_URL=… DGS_DEMO_API=http://localhost:8090/api go run ./cmd/dgs-demo`.
+- **Starting over:** `make down` discards every volume, the demo data with it; the next `make up` seeds again.
+
+| Person | Signs in as | In |
+|---|---|---|
+| Amina Okafor | Platform admin | |
+| Tesfaye Bekele | Institution head, with a public profile | Trinity Lab Classroom |
+| Hana Girma | Facilitator | Trinity Lab Classroom |
+| Abel Mengistu | Community scientist, with a public profile, credited for the rain gauge | Trinity Lab Classroom |
+| Marcus Rolle | Institution head | Bay Street Classroom |
+| Keisha Ferguson | Community scientist, with a public profile, credited for the rain gauge | Bay Street Classroom |
+| Amal Yusuf | Institution head | Hargeisa Classroom |
+| Sam Newcomer | A new account | |
+
+Trinity has 91 days of history, released up to the day before its newest reading; Bay Street 30, released up to three days before; Hargeisa 14, none released.
 
 **Running on the host.** `make run` serves on `:8090` with `go run`, against the compose `db` and `sam`, which it starts, with the tenant file copied out to `.dev/tenant.json`. SAM still verifies user tokens against the compose backend's key set, so a call made as a person needs `make up`. Stop the compose `backend` first, since both listen on `8090`.
 
@@ -336,7 +363,7 @@ Each table is read and written only by the package that owns it ([Data ownership
 | `users` | `internal/accounts` | `internal/classrooms` reads members' names and emails, joined for a classroom's member list |
 | `google_identities` | `internal/accounts` | |
 | `sessions` | `internal/accounts` | |
-| `demo_accounts` | `internal/accounts` | |
+| `demo_accounts` | `internal/accounts` | `cmd/dgs-demo` writes the demo people it signs in as |
 | `phone_challenges` | `internal/accounts` | |
 | `phone_attempts` | `internal/accounts` | |
 | `rate_limits` | `internal/accounts` | |
@@ -357,6 +384,7 @@ Each table is read and written only by the package that owns it ([Data ownership
 | `classroom_members` | `internal/classrooms` | |
 | `invitations` | `internal/classrooms` | |
 | `media` | `internal/media` | |
+| `seed_history` | `cmd/dgs-demo` | |
 | `labs` | `internal/labs` | |
 | `devices` | `internal/labs` | |
 | `relayed_records` | `internal/labs` | |
