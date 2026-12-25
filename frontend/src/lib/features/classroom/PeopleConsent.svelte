@@ -34,6 +34,8 @@
 	let recordVersion = $state<number | null>(null);
 	let recordErrors = $state<Record<string, string>>({});
 	let recordError = $state('');
+	/** Said after a sheet that changed nothing, since a decision made later counts. */
+	let unchanged = $state('');
 	let recording = $state(false);
 
 	function openRecord(member: MemberConsent, give: boolean) {
@@ -44,6 +46,7 @@
 		recordVersion = null;
 		recordErrors = {};
 		recordError = '';
+		unchanged = '';
 		recordOpen = true;
 	}
 
@@ -61,8 +64,16 @@
 		if (Object.keys(recordErrors).length) return;
 		recording = true;
 		try {
-			await services.classrooms.recordPaperConsent(classroom.id, recordFor.userId, input);
+			const held = await services.classrooms.recordPaperConsent(
+				classroom.id,
+				recordFor.userId,
+				input
+			);
 			recordOpen = false;
+			unchanged =
+				held.status === (recordGive ? 'given' : 'withdrawn')
+					? ''
+					: `The sheet changed nothing for ${held.fullName}. Their guardian decided otherwise on the same day or later, and that decision counts.`;
 			await onrefresh();
 		} catch (e) {
 			if (e instanceof ServiceError) recordErrors = e.fields;
@@ -153,6 +164,7 @@
 	{:else}
 		<p class="mt-4 text-sm text-muted">No members under 18 in this classroom.</p>
 	{/if}
+	{#if unchanged}<p class="mt-4 text-sm" role="status">{unchanged}</p>{/if}
 </section>
 
 {#if recordFor}
@@ -164,8 +176,8 @@
 		<form id="record-form" class="space-y-4" onsubmit={saveRecord} novalidate>
 			<p class="text-sm text-muted">
 				{recordGive
-					? `${recordFor.fullName} can send observations as soon as you save this.`
-					: `${recordFor.fullName} can no longer send observations once you save this.`}
+					? `${recordFor.fullName} can send observations as soon as you save this, unless their guardian withdrew consent after signing.`
+					: `${recordFor.fullName} can no longer send observations once you save this, unless their guardian gave consent after signing.`}
 				The decision is recorded with your name and today's date.
 			</p>
 			<div>

@@ -2,6 +2,7 @@ import type {
 	ConsentSheetContent,
 	ConsentStatus,
 	GuardianInput,
+	MemberConsent,
 	PaperConsentInput,
 	User
 } from '#lib/domain/types.ts';
@@ -67,6 +68,22 @@ export function validatePaperConsent(
 		errors.version = 'Enter the version printed at the bottom of the sheet.';
 	}
 	return errors;
+}
+
+/**
+ * Whether a paper sheet signed on `signedOn` counts over the decision held now. The decision made
+ * last counts, so a sheet signed before the current one changes nothing however late it is
+ * recorded. On the day the guardian answered by link nobody knows which came first, and a
+ * withdrawal counts over consent.
+ */
+export function sheetCounts(
+	signedOn: string,
+	current: Pick<MemberConsent, 'status' | 'method' | 'signedOn' | 'decidedAt'>
+): boolean {
+	if (!current.decidedAt) return true;
+	if (current.method === 'paper') return !current.signedOn || signedOn >= current.signedOn;
+	const answered = localDay(new Date(current.decidedAt));
+	return signedOn > answered || (signedOn === answered && current.status === 'given');
 }
 
 /** Today as YYYY-MM-DD in the local time zone, for date fields and checks. */

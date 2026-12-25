@@ -22,8 +22,9 @@ import (
 // signed one, naming who checked it; it counts in that classroom only, in
 // this service and in SAM, where it is held as the facilitator, scoped to
 // the classroom; a guardian's later decision by link holds there over the
-// sheet, a second withdrawal included; a sheet dated in the future or naming an unpublished version is
-// refused; anyone else is refused.
+// sheet, a second withdrawal included, and over a sheet signed before it
+// and recorded after; a sheet dated in the future or naming an unpublished
+// version is refused; anyone else is refused.
 func TestPaperConsent(t *testing.T) {
 	t.Parallel()
 	e := apitest.New(t)
@@ -200,10 +201,27 @@ func TestPaperConsent(t *testing.T) {
 		t.Errorf("the list after the guardian withdrew: %+v", list)
 	}
 
-	// A sheet recorded after that gives consent in its classroom again; the
+	// A sheet signed before that and recorded after it changes nothing, here
+	// or in SAM.
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	for _, day := range []string{yesterday, today} {
+		if status, no := call(facilitator, "PUT", path, map[string]any{"give": true, "guardianName": "Almaz Tadesse", "signedOn": day}, &recorded); status != 200 ||
+			recorded.Status != "withdrawn" || *recorded.Method != "link" {
+			t.Errorf("a sheet signed %s, after the guardian withdrew: %d %+v %+v", day, status, recorded, no)
+		}
+	}
+	deliver(t, e, "consent:")
+	if status, _ := sighting(first); status != 403 {
+		t.Errorf("the minor after a sheet from before the withdrawal: %d", status)
+	}
+
+	// A sheet signed on a later day gives consent in its classroom again; the
 	// guardian sees it given, and withdrawing by the same link ends it.
+	if _, err := e.Pool.Exec(ctx, `UPDATE consent_records SET decided_at = decided_at - interval '1 day'`); err != nil {
+		t.Fatal(err)
+	}
 	if status, no := call(facilitator, "PUT", path, map[string]any{"give": true, "guardianName": "Almaz Tadesse", "signedOn": today}, nil); status != 200 {
-		t.Fatalf("a sheet after the link: %d %+v", status, no)
+		t.Fatalf("a sheet signed after the link: %d %+v", status, no)
 	}
 	deliver(t, e, "consent:")
 	if status, no := sighting(first); status != 200 {

@@ -278,7 +278,7 @@ func (m *Module) request(ctx context.Context, l Link, language string) (Request,
 	if found {
 		out.DecidedAt = &r.DecidedAt
 	}
-	// A sheet recorded since they withdrew gives consent in its classroom:
+	// A sheet signed since they withdrew gives consent in its classroom:
 	// they see it given, and can withdraw it from here.
 	if out.Status == accounts.ConsentWithdrawn {
 		sheet, err := overruledAt(ctx, m.db, u.ID, accounts.ConsentWithdrawn)

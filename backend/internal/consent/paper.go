@@ -22,7 +22,32 @@ import (
 // collects it signed and records it. A sheet counts in its classroom only:
 // SAM holds it as the person who checked it, scoped to the classroom's
 // space, and a guardian's later decision by link is asserted in that
-// classroom too, so the newest decision holds there.
+// classroom too, so the decision made last holds there.
+
+// linkFirst is whether the guardian's newest decision by link, link, was
+// made before sheet was signed, so the sheet counts over it. A sheet
+// recorded before the link decision was signed before it too. One recorded
+// after it counts when it was signed on a later day; signed on the same
+// day, nobody knows which came first, and a withdrawal counts over
+// consent. Days are UTC, as when a sheet is checked.
+const linkFirst = `((sheet.decided_at, sheet.seq) > (link.decided_at, link.seq)
+	AND (sheet.signed_on > (link.decided_at AT TIME ZONE 'UTC')::date
+		OR sheet.signed_on = (link.decided_at AT TIME ZONE 'UTC')::date AND link.decision = 'given'))`
+
+// counts selects the record that counts for minor $1 in classroom $2: of
+// their guardian's newest decision by link and the sheet signed last among
+// those recorded in the classroom, the one made last. Of sheets signed on
+// one day, the one recorded last is taken.
+const counts = `WITH link AS (
+		SELECT * FROM consent_records WHERE user_id = $1 AND method = 'link' ORDER BY decided_at DESC, seq DESC LIMIT 1
+	), sheet AS (
+		SELECT * FROM consent_records WHERE user_id = $1 AND method = 'paper' AND classroom_id = $2
+		ORDER BY signed_on DESC, decided_at DESC, seq DESC LIMIT 1
+	), counts AS (
+		SELECT * FROM sheet WHERE NOT EXISTS (SELECT 1 FROM link WHERE NOT ` + linkFirst + `)
+		UNION ALL
+		SELECT * FROM link WHERE NOT EXISTS (SELECT 1 FROM sheet WHERE ` + linkFirst + `)
+	) `
 
 // The outbox kinds of a minor's consent in one classroom: a paper sheet,
 // sent as the person who checked it, and a later link decision, sent as
@@ -77,7 +102,8 @@ var ErrNotPublished = errors.New("no consent text of that version was published"
 // RecordPaper records a minor's signed sheet in classroom c, checked by
 // by: the decision, the guardian, the day on the sheet, the text version
 // printed on it and the rounding the current text promises; and queues it
-// for SAM, scoped to the classroom.
+// for SAM, scoped to the classroom, when it counts there. One signed
+// before a decision that counts over it is kept and changes nothing.
 func RecordPaper(ctx context.Context, q db.Querier, now time.Time, c classrooms.Classroom, minor, by uuid.UUID, in PaperInput) error {
 	version := 0
 	if in.Version != nil {
@@ -102,9 +128,14 @@ func RecordPaper(ctx context.Context, q db.Querier, now time.Time, c classrooms.
 		decision = accounts.ConsentGiven
 	}
 	return pgx.BeginFunc(ctx, q, func(tx pgx.Tx) error {
+		id := uuid.New()
 		if _, err := tx.Exec(ctx, `INSERT INTO consent_records (id, user_id, method, decision, guardian_name, text_version, coordinate_decimals,
 			decided_at, classroom_id, recorded_by, signed_on) VALUES ($1, $2, 'paper', $3, $4, $5, $6, $7, $8, $9, $10)`,
-			uuid.New(), minor, decision, strings.TrimSpace(in.GuardianName), version, decimals, now, c.ID, by, strings.TrimSpace(in.SignedOn)); err != nil {
+			id, minor, decision, strings.TrimSpace(in.GuardianName), version, decimals, now, c.ID, by, strings.TrimSpace(in.SignedOn)); err != nil {
+			return err
+		}
+		var holds uuid.UUID
+		if err := tx.QueryRow(ctx, counts+`SELECT id FROM counts`, minor, c.ID).Scan(&holds); err != nil || holds != id {
 			return err
 		}
 		_, err := samaccess.Enqueue(ctx, tx, now, samaccess.Change{Entity: classroomEntity(c.ID, minor), Kind: PaperKind, Actor: &by,
@@ -135,30 +166,29 @@ func followLink(ctx context.Context, tx db.Querier, now time.Time, minor uuid.UU
 }
 
 // overruledAt is when the newest sheet that overrules a guardian's
-// decision by link was recorded: one newer than their every decision by
-// link, the newest of its classroom, saying otherwise. It is nil when the
+// decision by link was recorded: one that counts in its classroom over
+// their every decision by link, saying otherwise. It is nil when the
 // decision holds in every classroom.
 func overruledAt(ctx context.Context, q db.Querier, minor uuid.UUID, decision accounts.Consent) (*time.Time, error) {
 	var at *time.Time
 	err := q.QueryRow(ctx, `
 		SELECT max(sheet.decided_at) FROM (
-			SELECT DISTINCT ON (classroom_id) decision, decided_at, seq FROM consent_records
-			WHERE user_id = $1 AND method = 'paper' ORDER BY classroom_id, decided_at DESC, seq DESC
+			SELECT DISTINCT ON (classroom_id) decision, signed_on, decided_at, seq FROM consent_records
+			WHERE user_id = $1 AND method = 'paper' ORDER BY classroom_id, signed_on DESC, decided_at DESC, seq DESC
 		) sheet
 		WHERE sheet.decision <> $2 AND NOT EXISTS (
-			SELECT 1 FROM consent_records link
-			WHERE link.user_id = $1 AND link.method = 'link' AND (link.decided_at, link.seq) > (sheet.decided_at, sheet.seq))`,
+			SELECT 1 FROM (SELECT * FROM consent_records WHERE user_id = $1 AND method = 'link' ORDER BY decided_at DESC, seq DESC LIMIT 1) link
+			WHERE NOT `+linkFirst+`)`,
 		minor, decision).Scan(&at)
 	return at, err
 }
 
-// Effective is a minor's consent in a classroom: the newest of their
+// Effective is a minor's consent in a classroom: the one made last of their
 // guardian's decisions by link and the sheets recorded in that classroom,
 // or, with none, what the account holds.
 func Effective(ctx context.Context, q db.Querier, u accounts.User, classroom uuid.UUID) (*accounts.Consent, error) {
 	var d accounts.Consent
-	err := q.QueryRow(ctx, `SELECT decision FROM consent_records WHERE user_id = $1 AND (method = 'link' OR classroom_id = $2)
-		ORDER BY decided_at DESC, seq DESC LIMIT 1`, u.ID, classroom).Scan(&d)
+	err := q.QueryRow(ctx, counts+`SELECT decision FROM counts`, u.ID, classroom).Scan(&d)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return u.Consent, nil
 	}
@@ -178,8 +208,8 @@ type MemberConsent struct {
 	RecordedByName *string          `json:"recordedByName"`
 }
 
-// InClassroom is minor's consent in classroom, from their newest decision
-// there: by link or on a sheet recorded in it.
+// InClassroom is minor's consent in classroom, from the decision that
+// counts there: by link or on a sheet recorded in it.
 func InClassroom(ctx context.Context, q db.Querier, minor accounts.User, classroom uuid.UUID) (MemberConsent, error) {
 	out := MemberConsent{UserID: minor.ID, FullName: minor.FullName, Status: accounts.ConsentPending}
 	if minor.Consent != nil {
@@ -189,10 +219,7 @@ func InClassroom(ctx context.Context, q db.Querier, minor accounts.User, classro
 	var signed *time.Time
 	var at time.Time
 	var by *uuid.UUID
-	err := q.QueryRow(ctx, `
-		SELECT method, decision, guardian_name, signed_on, decided_at, recorded_by FROM consent_records
-		WHERE user_id = $1 AND (method = 'link' OR classroom_id = $2)
-		ORDER BY decided_at DESC, seq DESC LIMIT 1`, minor.ID, classroom).Scan(&method, &out.Status, &guardian, &signed, &at, &by)
+	err := q.QueryRow(ctx, counts+`SELECT method, decision, guardian_name, signed_on, decided_at, recorded_by FROM counts`, minor.ID, classroom).Scan(&method, &out.Status, &guardian, &signed, &at, &by)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if l, err := LiveLink(ctx, q, minor.ID); err == nil {
 			link, name := "link", l.GuardianName

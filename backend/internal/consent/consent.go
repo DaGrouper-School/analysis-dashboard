@@ -163,7 +163,7 @@ func Decimals(ctx context.Context, q db.Querier) (int, error) {
 // the consent text's version they were shown, which must be current,
 // promising decimals, and sets the minor's consent, which reaches SAM
 // through the outbox. A decision the minor's consent already has records
-// nothing, unless a sheet recorded since the guardian's last decision says
+// nothing, unless a sheet signed since the guardian's last decision says
 // otherwise in its classroom: the guardian's decision then holds there too.
 func Decide(ctx context.Context, q db.Querier, now time.Time, token string, give bool, shown, current, decimals int) (Link, error) {
 	var l Link

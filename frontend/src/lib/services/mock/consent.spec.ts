@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readDb, resetDb } from '#lib/data/mock-db.ts';
+import { localDay } from '#lib/domain/consent.ts';
 import type { ObservationInput } from '#lib/domain/types.ts';
 import { createMockServices } from './index';
 
@@ -198,6 +199,21 @@ describe('paper consent recorded by the classroom (AP-38)', () => {
 		});
 		expect((await services.consent.decide(TOKEN, true)).status).toBe('given');
 		expect(readDb().samAssertions.map((a) => a.value)).toEqual(['given', 'withdrawn', 'given']);
+	});
+
+	it('keeps the guardian’s withdrawal over a sheet signed before it', async () => {
+		await services.consent.decide(TOKEN, false);
+		await signInHead();
+		for (const signedOn of ['2026-11-01', localDay()]) {
+			expect(
+				await services.classrooms.recordPaperConsent('cls_trinity', 'usr_liya', {
+					give: true,
+					guardianName: 'Almaz A.',
+					signedOn
+				})
+			).toMatchObject({ status: 'withdrawn', method: 'link' });
+		}
+		expect(readDb().samAssertions.map((a) => a.value)).toEqual(['withdrawn']);
 	});
 
 	it('checks the sheet’s details, and refuses everyone but the head and facilitators', async () => {
