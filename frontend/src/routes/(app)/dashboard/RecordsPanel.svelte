@@ -3,23 +3,44 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import { Pager } from '#lib/components/pager.svelte.ts';
-	import type { Parameter } from '#lib/domain/types.ts';
+	import type { Parameter, RawRow } from '#lib/domain/types.ts';
 	import { formatValue } from '#lib/features/measurements/key-values.ts';
+	import { errorMessage, services } from '#lib/services/index.ts';
 	import PanelHead from './PanelHead.svelte';
-	import type { PageData } from './$types';
 
-	/** The Manual records section (AP-45): readings entered by hand and field observations, newest first. */
+	/**
+	 * The Manual records section (AP-45): readings entered by hand and field observations, newest
+	 * first. Loaded when the section opens, the latest RECORDS of them, then paged ten at a time.
+	 */
 	let {
-		records,
+		classroomId,
 		canRecord,
 		parameters
 	}: {
-		records: PageData['records'];
+		classroomId: string;
 		canRecord: boolean;
 		parameters: ReadonlyMap<string, Parameter>;
 	} = $props();
 
-	const pager = new Pager(() => records);
+	const RECORDS = 200;
+	let records = $state<RawRow[] | null>(null);
+	let loadError = $state('');
+
+	$effect(() => {
+		const asked = classroomId;
+		records = null;
+		loadError = '';
+		services.labs
+			.manualRecords(asked, RECORDS)
+			.then((rows) => {
+				if (asked === classroomId) records = rows;
+			})
+			.catch((e) => {
+				if (asked === classroomId) loadError = errorMessage(e);
+			});
+	});
+
+	const pager = new Pager(() => records ?? []);
 	const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
@@ -36,7 +57,11 @@
 		>
 	{/if}
 </div>
-{#if records.length}
+{#if loadError}
+	<p class="mt-4 text-danger" role="alert">{loadError}</p>
+{:else if records === null}
+	<p class="mt-4 text-muted" aria-live="polite">Loading the records…</p>
+{:else if records.length}
 	<div class="card mt-5 overflow-x-auto px-5 py-1">
 		<table class="w-full min-w-[36rem] text-sm">
 			<thead>

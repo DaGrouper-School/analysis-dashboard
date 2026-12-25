@@ -97,7 +97,6 @@
 			{
 				devices: data.devices.length,
 				labs: data.labs.length,
-				records: data.records.length,
 				members: data.detail?.members.length ?? 0
 			},
 			{ head: role === 'institution_head', managesPeople, managesSettings }

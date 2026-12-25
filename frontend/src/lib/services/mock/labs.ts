@@ -22,10 +22,18 @@ import {
 import { checkObservation, withDeviceTemplates } from '#lib/features/measurements/observations.ts';
 import { contributionBlock } from '#lib/domain/consent.ts';
 import { coarsen } from '#lib/features/measurements/raw-data.ts';
-import { newId, readDb, updateDb, type MockDbState, type StoredDevice } from '#lib/data/mock-db.ts';
+import {
+	everyDevice,
+	newId,
+	readDb,
+	updateDb,
+	type MockDbState,
+	type StoredDevice
+} from '#lib/data/mock-db.ts';
 import { ServiceError, type LabService } from '../types';
 import { canIn, currentUser } from './classrooms';
 import { createMockAlerts, deviceRules } from './alerts';
+import { classroomRows, memberClassroom } from './exports';
 
 function classroomOf(state: MockDbState, lab: Lab) {
 	return state.classrooms.find((c) => c.id === lab.classroomId)!;
@@ -509,6 +517,21 @@ export function createMockLabs({
 				.sort(newestFirst)
 				.slice(0, limit)
 				.map((r) => toReading(state, r));
+		},
+
+		async manualRecords(classroomId, limit = 200) {
+			await delay();
+			const state = readDb();
+			const classroom = memberClassroom(state, classroomId);
+			const manual = new Set(
+				everyDevice(state)
+					.filter((d) => state.deviceTypes.find((t) => t.id === d.type)?.manual)
+					.map((d) => d.id)
+			);
+			return classroomRows(state, classroom.id)
+				.filter((r) => r.sourceKind === 'field' || manual.has(r.sourceId))
+				.sort((a, b) => b.observedAt.localeCompare(a.observedAt))
+				.slice(0, limit);
 		},
 
 		async observationTargets() {

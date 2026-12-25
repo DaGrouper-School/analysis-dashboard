@@ -1432,6 +1432,51 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /classrooms/{classroomId}/manual-records:
+    get:
+      tags:
+        - Labs and devices
+      operationId: labs.manualRecords
+      summary: Manual records
+      description: >-
+        A classroom's latest values entered by hand, newest first: its manual devices' readings and
+
+        its field observations, one row a value, at most `limit` (default 200). Members only.
+
+
+        The Manual records section: the latest values entered by hand, from the classroom's manual
+        devices and its field observations, newest first. No totals or filters, so it stays a quick
+        read.
+
+
+        Access: signed-in users. Classroom roles are checked on the server.
+      parameters:
+        - name: classroomId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Default 200, at most 500.
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RawRow"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /me/observation-targets:
     get:
       tags:

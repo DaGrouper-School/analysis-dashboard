@@ -16,7 +16,7 @@ import { currentUser, roleIn } from './classrooms';
  * The classroom when the user belongs to it. Membership only, as for current conditions:
  * a platform admin who is not a member exports nothing, and a hidden classroom reads as not found.
  */
-function memberClassroom(state: MockDbState, classroomId: string) {
+export function memberClassroom(state: MockDbState, classroomId: string) {
 	const user = currentUser(state);
 	const classroom = state.classrooms.find((c) => c.id === classroomId);
 	if (!classroom || roleIn(state, classroomId, user.id) === null) {
@@ -26,7 +26,7 @@ function memberClassroom(state: MockDbState, classroomId: string) {
 }
 
 /** Every value the classroom's devices and field observations sent, one row each. */
-function classroomRows(state: MockDbState, classroomId: string): RawRow[] {
+export function classroomRows(state: MockDbState, classroomId: string): RawRow[] {
 	const { terms } = state.classrooms.find((c) => c.id === classroomId)!;
 	const labs = new Map(
 		state.labs.filter((l) => l.classroomId === classroomId).map((l) => [l.id, l])
